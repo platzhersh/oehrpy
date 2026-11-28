@@ -33,6 +33,8 @@ Conventions:
 - A leaf without attributes is the bare value: ``{"time": ["2020-01-01"]}``.
 - A node with both its own value and children/attributes stores the value
   under the empty key ``""``.
+- An explicit ``None`` value is stored as ``{"": None}`` so it is not mistaken
+  for index padding.
 - Gaps in indexes (``a:0``, ``a:2``) are filled with ``None`` and skipped
   again by :func:`from_structured`, which keeps the original positions.
 """
@@ -95,7 +97,8 @@ def _set_leaf(items: list[Any], index: int, attribute: str | None, value: Any, k
     current = items[index]
     if attribute is None:
         if current is None:
-            items[index] = value
+            # A supplied None must not look like sparse-index padding.
+            items[index] = value if value is not None else {_VALUE_KEY: None}
         elif isinstance(current, dict) and _VALUE_KEY not in current:
             current[_VALUE_KEY] = value
         else:

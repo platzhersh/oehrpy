@@ -199,8 +199,10 @@ def enumerate_valid_paths(
 def _index_path(parsed: ParsedWebTemplate, path: str) -> str:
     """Add ``:0`` to every repeatable segment of *path*."""
     segments = path.split("/")
+    indexed = list(segments)
     for i in range(len(segments)):
+        # Look nodes up by their unindexed path; indices go to the output only.
         node = parsed.nodes.get("/".join(segments[: i + 1]))
         if node is not None and node.is_multi_occurrence:
-            segments[i] += ":0"
-    return "/".join(segments)
+            indexed[i] += ":0"
+    return "/".join(indexed)

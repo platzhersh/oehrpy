@@ -141,3 +141,14 @@ class TestRoundTrip:
     def test_mixed_value_node_round_trip(self) -> None:
         flat = {"a:0/n": "x", "a:0/n|code": "c", "a:0/m": 1}
         assert from_structured(to_structured(flat), "indexed") == flat
+
+
+class TestNullValues:
+    def test_explicit_none_survives_round_trip(self) -> None:
+        structured = to_structured({"a": None, "b/c": None})
+        assert structured == {"a": [{"": None}], "b": [{"c": [{"": None}]}]}
+        assert from_structured(structured) == {"a": None, "b/c": None}
+
+    def test_none_does_not_collide_with_padding(self) -> None:
+        flat = {"a:0": None, "a:2": 1}
+        assert from_structured(to_structured(flat)) == flat

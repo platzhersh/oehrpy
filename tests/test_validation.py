@@ -690,3 +690,22 @@ class TestFlatStyle:
         v = FlatValidator.from_web_template(_make_web_template(), flat_style="indexed")
         result = v.validate({f"{self.BASE}:0/nope|magnitude": 1})
         assert not result.is_valid
+
+    def test_nested_repeatable_nodes_are_indexed(self) -> None:
+        wt = _make_web_template()
+        wt["tree"]["children"][-1]["children"].append(
+            {
+                "id": "event",
+                "name": "Event",
+                "rmType": "EVENT",
+                "min": 0,
+                "max": -1,
+                "children": [
+                    {"id": "weight", "name": "Weight", "rmType": "DV_QUANTITY", "children": []}
+                ],
+            }
+        )
+        base = "adverse_reaction_list/adverse_reaction"
+        v = FlatValidator.from_web_template(wt, platform="better")
+        assert f"{base}:0/event:0/weight|magnitude" in v.valid_paths
+        assert v.validate({f"{base}:1/event:2/weight|magnitude": 1}).errors == []
