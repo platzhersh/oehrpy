@@ -28,6 +28,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
+from oehrpy.serialization.flat import FlatStyle
 from oehrpy.validation.opt import (
     OPTValidationError,
     OPTValidationIssue,
@@ -40,7 +41,7 @@ from oehrpy.validation.path_checker import (
     ValidationResult,
     validate_composition,
 )
-from oehrpy.validation.platforms import PlatformType
+from oehrpy.validation.platforms import PlatformType, resolve_flat_style
 from oehrpy.validation.web_template import (
     ParsedWebTemplate,
     WebTemplateNode,
@@ -65,25 +66,30 @@ class FlatValidator:
         self,
         parsed: ParsedWebTemplate,
         platform: PlatformType = "ehrbase",
+        flat_style: FlatStyle | None = None,
     ) -> None:
         self._parsed = parsed
         self._platform = platform
-        self._valid_paths = enumerate_valid_paths(parsed, platform)
+        self._flat_style: FlatStyle = resolve_flat_style(platform, flat_style)
+        self._valid_paths = enumerate_valid_paths(parsed, platform, self._flat_style)
 
     @classmethod
     def from_web_template(
         cls,
         web_template: dict[str, Any],
         platform: PlatformType = "ehrbase",
+        flat_style: FlatStyle | None = None,
     ) -> FlatValidator:
         """Create a validator from a Web Template JSON dict.
 
         Args:
             web_template: The Web Template JSON (must contain a "tree" key).
             platform: CDR platform dialect ("ehrbase" or "better").
+            flat_style: ``"indexed"`` (``node:0/...``) or ``"unindexed"``
+                (EHRBase 2.x). Defaults to the platform's style.
         """
         parsed = parse_web_template(web_template)
-        return cls(parsed=parsed, platform=platform)
+        return cls(parsed=parsed, platform=platform, flat_style=flat_style)
 
     @classmethod
     async def from_ehrbase(
@@ -91,6 +97,7 @@ class FlatValidator:
         client: EHRBaseClient,
         template_id: str,
         platform: PlatformType = "ehrbase",
+        flat_style: FlatStyle | None = None,
     ) -> FlatValidator:
         """Create a validator by fetching a Web Template from EHRBase.
 
@@ -102,9 +109,14 @@ class FlatValidator:
             client: An EHRBaseClient instance.
             template_id: The template ID to fetch.
             platform: CDR platform dialect.
+            flat_style: FLAT path style; defaults to the client's ``flat_style``.
         """
         web_template = await client.get_web_template(template_id)
-        return cls.from_web_template(web_template, platform=platform)
+        return cls.from_web_template(
+            web_template,
+            platform=platform,
+            flat_style=flat_style if flat_style is not None else client.flat_style,
+        )
 
     @property
     def template_id(self) -> str:
@@ -122,6 +134,11 @@ class FlatValidator:
         return self._platform
 
     @property
+    def flat_style(self) -> FlatStyle:
+        """The FLAT path style (``indexed`` or ``unindexed``)."""
+        return self._flat_style
+
+    @property
     def valid_paths(self) -> list[str]:
         """All valid FLAT paths for this template and platform."""
         return list(self._valid_paths)
@@ -135,7 +152,9 @@ class FlatValidator:
         Returns:
             A ValidationResult with errors and warnings.
         """
-        return validate_composition(flat_composition, self._parsed, self._platform)
+        return validate_composition(
+            flat_composition, self._parsed, self._platform, self._flat_style
+        )
 
 
 __all__ = [

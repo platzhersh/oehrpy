@@ -279,3 +279,41 @@ class TestBuilderGenerator:
         assert "prefix =" not in code
         # Must reference ADR-0005
         assert "Web Template" in code
+
+
+# ─── FLAT style option (OEH-143) ────────────────────────────────────
+
+
+class TestVitalSignsFlatStyle:
+    def test_default_is_unindexed(self) -> None:
+        from oehrpy.templates.builders import VitalSignsBuilder
+
+        flat = VitalSignsBuilder().add_temperature(37.0).build()
+        assert "vital_signs_observations/vital_signs/body_temperature/temperature|magnitude" in flat
+        assert not any(":0" in k for k in flat)
+
+    def test_indexed_style(self) -> None:
+        from oehrpy.templates.builders import VitalSignsBuilder
+
+        flat = (
+            VitalSignsBuilder(flat_style="indexed")
+            .add_temperature(37.0, site="oral")
+            .add_blood_pressure(120, 80)
+            .build()
+        )
+        base = "vital_signs_observations/vital_signs/body_temperature:0"
+        assert flat[f"{base}/any_event:0/temperature|magnitude"] == 37.0
+        assert f"{base}/any_event:0/time" in flat
+        assert flat[f"{base}/site_of_measurement|value"] == "oral"
+        bp = "vital_signs_observations/vital_signs/blood_pressure:0"
+        assert flat[f"{bp}/any_event:0/systolic|magnitude"] == 120
+        assert flat[f"{bp}/language|code"] == "en"
+        assert not any(k.endswith("history_origin") for k in flat if "body_temperature" in k)
+
+    def test_invalid_style_raises(self) -> None:
+        import pytest
+
+        from oehrpy.templates.builders import VitalSignsBuilder
+
+        with pytest.raises(ValueError, match="flat_style"):
+            VitalSignsBuilder(flat_style="nested")  # type: ignore[arg-type]

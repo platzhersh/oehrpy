@@ -6,7 +6,8 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
-from oehrpy.validation.platforms import get_dialect
+from oehrpy.serialization.flat import FlatStyle
+from oehrpy.validation.platforms import resolve_flat_style
 from oehrpy.validation.required_fields import STRUCTURAL_RM_TYPES, VALID_SUFFIXES
 
 
@@ -147,17 +148,21 @@ def parse_web_template(web_template: dict[str, Any]) -> ParsedWebTemplate:
 def enumerate_valid_paths(
     parsed: ParsedWebTemplate,
     platform: str = "ehrbase",
+    flat_style: FlatStyle | None = None,
 ) -> list[str]:
     """Enumerate all valid FLAT paths from a parsed Web Template.
 
     Args:
         parsed: A parsed Web Template.
         platform: The CDR platform dialect ("ehrbase" or "better").
+        flat_style: ``"indexed"`` or ``"unindexed"``; defaults to the platform's
+            style. In indexed style, every repeatable node also gets a ``:0``
+            variant (the unindexed path stays valid).
 
     Returns:
         Sorted list of all valid FLAT paths.
     """
-    dialect = get_dialect(platform)  # type: ignore[arg-type]
+    style = resolve_flat_style(platform, flat_style)  # type: ignore[arg-type]
     paths: list[str] = []
 
     for node_path, node in parsed.nodes.items():
@@ -178,14 +183,10 @@ def enumerate_valid_paths(
         for suffix in suffixes:
             paths.append(node_path + suffix)
 
-        # For Better platform, also generate :0 indexed variants
-        if dialect.index_single_occurrence:
-            ancestors = _index_multi_occurrence_path(node_path, parsed)
-            if ancestors != node_path:
-                paths.append(ancestors)
-                for suffix in suffixes:
-                    paths.append(ancestors + suffix)
-            indexed_path = _add_index_to_path(node_path)
+        # Indexed style: also generate the variant with ``:0`` on every
+        # repeatable node of the path.
+        if style == "indexed":
+            indexed_path = _index_path(parsed, node_path)
             if indexed_path != node_path:
                 paths.append(indexed_path)
                 for suffix in suffixes:
@@ -195,20 +196,13 @@ def enumerate_valid_paths(
     return paths
 
 
-def _index_multi_occurrence_path(path: str, parsed: ParsedWebTemplate) -> str:
-    """Add ``:0`` to every segment whose node can occur more than once."""
-    out: list[str] = []
-    current = ""
-    for seg in path.split("/"):
-        current = f"{current}/{seg}" if current else seg
-        node = parsed.nodes.get(current)
-        out.append(f"{seg}:0" if node is not None and node.is_multi_occurrence else seg)
-    return "/".join(out)
-
-
-def _add_index_to_path(path: str) -> str:
-    """Add :0 index notation to the last segment of a path."""
-    parts = path.rsplit("/", 1)
-    if len(parts) == 2:
-        return f"{parts[0]}/{parts[1]}:0"
-    return f"{parts[0]}:0"
+def _index_path(parsed: ParsedWebTemplate, path: str) -> str:
+    """Add ``:0`` to every repeatable segment of *path*."""
+    segments = path.split("/")
+    indexed = list(segments)
+    for i in range(len(segments)):
+        # Look nodes up by their unindexed path; indices go to the output only.
+        node = parsed.nodes.get("/".join(segments[: i + 1]))
+        if node is not None and node.is_multi_occurrence:
+            indexed[i] += ":0"
+    return "/".join(indexed)

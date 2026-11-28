@@ -15,13 +15,9 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
-from ..serialization.flat import FlatBuilder
-
-if TYPE_CHECKING:
-    from ..validation.platforms import PlatformDialect
-    from ..validation.web_template import ParsedWebTemplate
+from ..serialization.flat import FlatBuilder, FlatStyle
 
 
 @dataclass
@@ -75,8 +71,7 @@ class TemplateBuilder:
         language: str = "en",
         territory: str = "US",
         composition_prefix: str | None = None,
-        dialect: PlatformDialect | str | None = None,
-        web_template: ParsedWebTemplate | None = None,
+        flat_style: FlatStyle = "unindexed",
     ):
         """Initialize the builder.
 
@@ -86,17 +81,15 @@ class TemplateBuilder:
             territory: Territory code (default: "US").
             composition_prefix: Composition ID for EHRBase 2.26.0+.
                 If None, uses "ctx" legacy format.
-            dialect: Target CDR dialect (``"ehrbase"`` or ``"better"``). The
-                builder methods write EHRBase-style paths; with a dialect
-                ``build()`` rewrites them for the platform. Requires
-                ``web_template``.
-            web_template: Parsed Web Template of the target template.
+            flat_style: ``"unindexed"`` (EHRBase 2.x, default) or ``"indexed"``
+                (Better: ``node:0`` on repeatable nodes, events as
+                ``any_event:0``). Use the client's ``flat_style`` to match
+                the target CDR.
         """
-        self._flat = FlatBuilder(
-            composition_prefix=composition_prefix,
-            dialect=dialect,
-            web_template=web_template,
-        )
+        if flat_style not in ("indexed", "unindexed"):
+            raise ValueError(f"flat_style must be 'indexed' or 'unindexed', got {flat_style!r}")
+        self.flat_style: FlatStyle = flat_style
+        self._flat = FlatBuilder(composition_prefix=composition_prefix)
         self._flat.context(
             language=language,
             territory=territory,
@@ -104,6 +97,17 @@ class TemplateBuilder:
         )
         self._event_counters: dict[str, int] = {}
         self._composition_prefix = composition_prefix
+
+    def _observation_paths(self, prefix: str) -> tuple[str, str]:
+        """Return ``(observation_path, event_path)`` for *prefix* in the FLAT style.
+
+        Unindexed: both are *prefix* (the single event collapses into the
+        observation). Indexed: ``prefix:0`` and ``prefix:0/any_event:0``.
+        """
+        if self.flat_style == "unindexed":
+            return prefix, prefix
+        obs = f"{prefix}:0"
+        return obs, f"{obs}/any_event:0"
 
     def _next_event_index(self, observation: str) -> int:
         """Get the next event index for an observation."""
@@ -208,8 +212,7 @@ class VitalSignsBuilder(TemplateBuilder):
         composer_name: str | None = None,
         language: str = "en",
         territory: str = "US",
-        dialect: PlatformDialect | str | None = None,
-        web_template: ParsedWebTemplate | None = None,
+        flat_style: FlatStyle = "unindexed",
     ):
         """Initialize the VitalSignsBuilder.
 
@@ -217,9 +220,10 @@ class VitalSignsBuilder(TemplateBuilder):
             composer_name: Name of the composition author.
             language: Language code (default: "en").
             territory: Territory code (default: "US").
-            dialect: Target CDR dialect (``"ehrbase"`` or ``"better"``).
-            web_template: Parsed Web Template of the target server's template;
-                required with ``dialect``.
+            flat_style: ``"unindexed"`` (EHRBase 2.x, default) or ``"indexed"``
+                (Better). In indexed style each reading is written as
+                ``<observation>:0/any_event:0/...``; repeated ``add_*`` calls
+                still address the same ``:0`` slot.
         """
         # Always use the composition prefix for EHRBase 2.26.0+ format
         super().__init__(
@@ -227,8 +231,7 @@ class VitalSignsBuilder(TemplateBuilder):
             language=language,
             territory=territory,
             composition_prefix=self._COMPOSITION_PREFIX,
-            dialect=dialect,
-            web_template=web_template,
+            flat_style=flat_style,
         )
 
     def add_blood_pressure(
@@ -253,7 +256,7 @@ class VitalSignsBuilder(TemplateBuilder):
         Returns:
             Self for method chaining.
         """
-        prefix = self._BP_PREFIX
+        obs, event = self._observation_paths(self._BP_PREFIX)
 
         # Measurement time. The template has a single event, which the Web
         # Template collapses into the observation, so the event has no path of
@@ -261,25 +264,25 @@ class VitalSignsBuilder(TemplateBuilder):
         # and the event time on EHRBase and FerroEHR alike (``/time`` on the
         # observation is an EHRBase-only extension).
         time_str = self._format_time(time)
-        self._flat.set(f"{prefix}/history_origin", time_str)
+        self._set_event_time(obs, event, time_str)
 
         # Set measurements
-        self._flat.set_quantity(f"{prefix}/systolic", systolic, "mm[Hg]")
-        self._flat.set_quantity(f"{prefix}/diastolic", diastolic, "mm[Hg]")
+        self._flat.set_quantity(f"{event}/systolic", systolic, "mm[Hg]")
+        self._flat.set_quantity(f"{event}/diastolic", diastolic, "mm[Hg]")
 
         # Set language and encoding (required for EHRBase 2.26.0+)
-        self._flat.set(f"{prefix}/language|terminology", "ISO_639-1")
-        self._flat.set(f"{prefix}/language|code", "en")
-        self._flat.set(f"{prefix}/encoding|terminology", "IANA_character-sets")
-        self._flat.set(f"{prefix}/encoding|code", "UTF-8")
+        self._flat.set(f"{obs}/language|terminology", "ISO_639-1")
+        self._flat.set(f"{obs}/language|code", "en")
+        self._flat.set(f"{obs}/encoding|terminology", "IANA_character-sets")
+        self._flat.set(f"{obs}/encoding|code", "UTF-8")
 
         # Optional fields
         if position:
-            self._flat.set(f"{prefix}/position|value", position)
+            self._flat.set(f"{event}/position|value", position)
         if cuff_size:
-            self._flat.set(f"{prefix}/cuff_size|value", cuff_size)
+            self._flat.set(f"{obs}/cuff_size|value", cuff_size)
         if location:
-            self._flat.set(f"{prefix}/location_of_measurement|value", location)
+            self._flat.set(f"{obs}/location_of_measurement|value", location)
 
         return self
 
@@ -301,16 +304,16 @@ class VitalSignsBuilder(TemplateBuilder):
         Returns:
             Self for method chaining.
         """
-        prefix = self._PULSE_PREFIX
+        obs, event = self._observation_paths(self._PULSE_PREFIX)
 
         time_str = self._format_time(time)
-        self._flat.set(f"{prefix}/history_origin", time_str)
-        self._flat.set_quantity(f"{prefix}/heart_rate", rate, "/min")
+        self._set_event_time(obs, event, time_str)
+        self._flat.set_quantity(f"{event}/heart_rate", rate, "/min")
 
         if regularity:
-            self._flat.set(f"{prefix}/regularity|value", regularity)
+            self._flat.set(f"{event}/regularity|value", regularity)
         if position:
-            self._flat.set(f"{prefix}/position|value", position)
+            self._flat.set(f"{event}/position|value", position)
 
         return self
 
@@ -332,14 +335,14 @@ class VitalSignsBuilder(TemplateBuilder):
         Returns:
             Self for method chaining.
         """
-        prefix = self._TEMP_PREFIX
+        obs, event = self._observation_paths(self._TEMP_PREFIX)
 
         time_str = self._format_time(time)
-        self._flat.set(f"{prefix}/history_origin", time_str)
-        self._flat.set_quantity(f"{prefix}/temperature", temperature, unit)
+        self._set_event_time(obs, event, time_str)
+        self._flat.set_quantity(f"{event}/temperature", temperature, unit)
 
         if site:
-            self._flat.set(f"{prefix}/site_of_measurement|value", site)
+            self._flat.set(f"{obs}/site_of_measurement|value", site)
 
         return self
 
@@ -359,14 +362,14 @@ class VitalSignsBuilder(TemplateBuilder):
         Returns:
             Self for method chaining.
         """
-        prefix = self._RESP_PREFIX
+        obs, event = self._observation_paths(self._RESP_PREFIX)
 
         time_str = self._format_time(time)
-        self._flat.set(f"{prefix}/history_origin", time_str)
-        self._flat.set_quantity(f"{prefix}/rate", rate, "/min")
+        self._set_event_time(obs, event, time_str)
+        self._flat.set_quantity(f"{event}/rate", rate, "/min")
 
         if regularity:
-            self._flat.set(f"{prefix}/regularity|value", regularity)
+            self._flat.set(f"{event}/regularity|value", regularity)
 
         return self
 
@@ -386,16 +389,16 @@ class VitalSignsBuilder(TemplateBuilder):
         Returns:
             Self for method chaining.
         """
-        prefix = self._SPO2_PREFIX
+        obs, event = self._observation_paths(self._SPO2_PREFIX)
 
         time_str = self._format_time(time)
-        self._flat.set(f"{prefix}/history_origin", time_str)
+        self._set_event_time(obs, event, time_str)
         # SpO2 is a DV_PROPORTION with fixed denominator of 100
-        self._flat.set_proportion(f"{prefix}/spo2", numerator=spo2, denominator=100.0)
+        self._flat.set_proportion(f"{event}/spo2", numerator=spo2, denominator=100.0)
 
         if supplemental_oxygen:
             self._flat.set_coded_text(
-                f"{prefix}/inspired_oxygen/on_air",
+                f"{event}/inspired_oxygen/on_air",
                 value="Supplemental oxygen",
                 code="at0054",
                 terminology="local",
@@ -439,6 +442,13 @@ class VitalSignsBuilder(TemplateBuilder):
             self.add_oxygen_saturation(spo2, time=time)
 
         return self
+
+    def _set_event_time(self, obs: str, event: str, time_str: str) -> None:
+        """Set the event time: ``history_origin`` (unindexed) or ``any_event:0/time``."""
+        if self.flat_style == "unindexed":
+            self._flat.set(f"{obs}/history_origin", time_str)
+        else:
+            self._flat.set(f"{event}/time", time_str)
 
     def _format_time(self, time: datetime | str | None) -> str:
         """Format time for FLAT format.
