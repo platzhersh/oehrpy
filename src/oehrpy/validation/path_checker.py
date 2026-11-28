@@ -6,7 +6,8 @@ import re
 from dataclasses import dataclass, field
 from typing import Literal
 
-from oehrpy.validation.platforms import PlatformType
+from oehrpy.serialization.flat import FlatStyle
+from oehrpy.validation.platforms import PlatformType, resolve_flat_style
 from oehrpy.validation.required_fields import (
     REQUIRED_FIELD_GROUPS,
     VALID_SUFFIXES,
@@ -88,11 +89,11 @@ def _strip_indices(path: str) -> str:
 
 def _check_index_issues(
     path: str,
-    platform: PlatformType,
+    flat_style: FlatStyle,
     valid_path_set: set[str],
 ) -> ValidationError | None:
     """Check if the error is due to index notation mismatch."""
-    if platform == "ehrbase" and re.search(r":\d+", path):
+    if flat_style == "unindexed" and re.search(r":\d+", path):
         # Try removing indices
         stripped = _strip_indices(path)
         if stripped in valid_path_set:
@@ -100,13 +101,13 @@ def _check_index_issues(
                 path=path,
                 error_type="index_mismatch",
                 message=(
-                    "EHRBase 2.x does not use index notation (:0) for "
-                    "single-occurrence items. Remove the index."
+                    "The unindexed FLAT style (EHRBase 2.x) does not use index "
+                    "notation (:0) for single-occurrence items. Remove the index."
                 ),
                 suggestion=stripped,
             )
 
-    if platform == "better" and not re.search(r":\d+", path):
+    if flat_style == "indexed" and not re.search(r":\d+", path):
         # Try adding :0 to segments
         # This is a heuristic — try the last segment
         parts = path.split("|")
@@ -121,7 +122,9 @@ def _check_index_issues(
                 return ValidationError(
                     path=path,
                     error_type="index_mismatch",
-                    message="Better platform requires :0 index notation on array paths.",
+                    message=(
+                        "The indexed FLAT style (Better) requires :0 index notation on array paths."
+                    ),
                     suggestion=candidate,
                 )
 
@@ -228,6 +231,7 @@ def validate_composition(
     flat_composition: dict[str, object],
     parsed: ParsedWebTemplate,
     platform: PlatformType = "ehrbase",
+    flat_style: FlatStyle | None = None,
 ) -> ValidationResult:
     """Validate a FLAT composition against a parsed Web Template.
 
@@ -235,11 +239,14 @@ def validate_composition(
         flat_composition: The FLAT format composition dict (path -> value).
         parsed: The parsed Web Template.
         platform: The CDR platform dialect.
+        flat_style: ``"indexed"`` or ``"unindexed"``; defaults to the
+            platform's style.
 
     Returns:
         A ValidationResult with errors and warnings.
     """
-    valid_paths = enumerate_valid_paths(parsed, platform)
+    style = resolve_flat_style(platform, flat_style)
+    valid_paths = enumerate_valid_paths(parsed, platform, style)
     valid_path_set = set(valid_paths)
 
     errors: list[ValidationError] = []
@@ -267,10 +274,14 @@ def validate_composition(
         if path in valid_path_set:
             continue
 
+        # Indexed style: any :N index is fine where :0 is (second item etc.)
+        if style == "indexed" and re.sub(r":\d+", ":0", path) in valid_path_set:
+            continue
+
         # Try to diagnose WHY it's invalid, in order of specificity
 
         # 1. Check for index notation mismatch
-        index_error = _check_index_issues(path, platform, valid_path_set)
+        index_error = _check_index_issues(path, style, valid_path_set)
         if index_error is not None:
             errors.append(index_error)
             continue

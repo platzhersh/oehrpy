@@ -103,7 +103,9 @@ def _cmd_validate_flat(args: argparse.Namespace) -> int:
         )
 
     platform: PlatformType = args.platform
-    validator = FlatValidator.from_web_template(web_template, platform=platform)
+    validator = FlatValidator.from_web_template(
+        web_template, platform=platform, flat_style=args.flat_style
+    )
     result = validator.validate(composition)
 
     if args.output == "json":
@@ -159,7 +161,7 @@ def _cmd_show_paths(args: argparse.Namespace) -> int:
     web_template = _load_json(args.web_template)
     parsed = parse_web_template(web_template)
     platform: PlatformType = args.platform
-    paths = enumerate_valid_paths(parsed, platform)
+    paths = enumerate_valid_paths(parsed, platform, args.flat_style)
 
     if args.output == "json":
         print(json.dumps(paths, indent=2))
@@ -198,6 +200,12 @@ def _build_parser() -> argparse.ArgumentParser:
         help="CDR platform dialect (default: ehrbase).",
     )
     validate.add_argument(
+        "--flat-style",
+        choices=["indexed", "unindexed"],
+        default=None,
+        help="FLAT path style (default: the platform's style).",
+    )
+    validate.add_argument(
         "--output",
         choices=["json", "text"],
         default="text",
@@ -230,6 +238,12 @@ def _build_parser() -> argparse.ArgumentParser:
         choices=["ehrbase", "better"],
         default="ehrbase",
         help="CDR platform dialect (default: ehrbase).",
+    )
+    show_paths.add_argument(
+        "--flat-style",
+        choices=["indexed", "unindexed"],
+        default=None,
+        help="FLAT path style (default: the platform's style).",
     )
     show_paths.add_argument(
         "--output",
