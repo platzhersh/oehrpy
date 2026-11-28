@@ -5,6 +5,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Literal
 
+from oehrpy.serialization.flat import FlatStyle
+
 PlatformType = Literal["ehrbase", "better"]
 
 
@@ -16,6 +18,11 @@ class PlatformDialect:
     uses_index_notation: bool
     includes_any_event: bool
     index_single_occurrence: bool
+
+    @property
+    def flat_style(self) -> FlatStyle:
+        """Default FLAT path style of this platform."""
+        return "indexed" if self.uses_index_notation else "unindexed"
 
     @property
     def description(self) -> str:
@@ -54,3 +61,8 @@ DIALECTS: dict[PlatformType, PlatformDialect] = {
 def get_dialect(platform: PlatformType) -> PlatformDialect:
     """Get the dialect configuration for a platform."""
     return DIALECTS[platform]
+
+
+def resolve_flat_style(platform: PlatformType, flat_style: FlatStyle | None = None) -> FlatStyle:
+    """Return *flat_style* if given, else the platform's default style."""
+    return flat_style if flat_style is not None else get_dialect(platform).flat_style

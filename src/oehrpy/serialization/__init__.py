@@ -6,6 +6,7 @@ openEHR RM objects to/from various formats:
 
 - Canonical JSON: Standard openEHR JSON with _type discriminator
 - FLAT format: Simplified format used by EHRBase
+- STRUCTURED format: Nested (all-arrays) variant of FLAT, see :mod:`.structured`
 """
 
 from .canonical import (
@@ -18,9 +19,11 @@ from .flat import (
     FlatBuilder,
     FlatContext,
     FlatPath,
+    FlatStyle,
     flatten_dict,
     unflatten_dict,
 )
+from .structured import from_structured, to_structured
 
 __all__ = [
     # Canonical JSON
@@ -34,4 +37,8 @@ __all__ = [
     "FlatPath",
     "flatten_dict",
     "unflatten_dict",
+    "FlatStyle",
+    # STRUCTURED format
+    "to_structured",
+    "from_structured",
 ]

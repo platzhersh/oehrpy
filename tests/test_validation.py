@@ -642,3 +642,70 @@ class TestEndToEnd:
         assert result.errors == []
         assert result.warnings == []
         assert result.checked_path_count > 0
+
+
+# ─── FLAT style option (OEH-143) ────────────────────────────────────
+
+
+class TestFlatStyle:
+    BASE = "adverse_reaction_list/adverse_reaction"
+
+    def test_platform_defaults(self) -> None:
+        wt = _make_web_template()
+        assert FlatValidator.from_web_template(wt, platform="ehrbase").flat_style == "unindexed"
+        assert FlatValidator.from_web_template(wt, platform="better").flat_style == "indexed"
+
+    def test_indexed_style_indexes_repeatable_nodes(self) -> None:
+        parsed = parse_web_template(_make_web_template())
+        paths = enumerate_valid_paths(parsed, "ehrbase", "indexed")
+        assert f"{self.BASE}:0/temperature|magnitude" in paths
+        assert f"{self.BASE}/temperature|magnitude" in paths
+
+    def test_unindexed_style_on_better_platform(self) -> None:
+        parsed = parse_web_template(_make_web_template())
+        paths = enumerate_valid_paths(parsed, "better", "unindexed")
+        assert [p for p in paths if ":0" in p] == []
+
+    def test_indexed_style_accepts_indexed_paths_on_ehrbase_platform(self) -> None:
+        v = FlatValidator.from_web_template(
+            _make_web_template(), platform="ehrbase", flat_style="indexed"
+        )
+        result = v.validate(
+            {
+                f"{self.BASE}:0/temperature|magnitude": 37.0,
+                f"{self.BASE}:1/temperature|magnitude": 38.0,
+            }
+        )
+        assert result.errors == []
+
+    def test_unindexed_style_flags_indexes_on_better_platform(self) -> None:
+        v = FlatValidator.from_web_template(
+            _make_web_template(), platform="better", flat_style="unindexed"
+        )
+        result = v.validate({f"{self.BASE}:0/temperature|magnitude": 37.0})
+        assert [e.error_type for e in result.errors] == ["index_mismatch"]
+        assert result.errors[0].suggestion == f"{self.BASE}/temperature|magnitude"
+
+    def test_indexed_style_rejects_unknown_node_with_index(self) -> None:
+        v = FlatValidator.from_web_template(_make_web_template(), flat_style="indexed")
+        result = v.validate({f"{self.BASE}:0/nope|magnitude": 1})
+        assert not result.is_valid
+
+    def test_nested_repeatable_nodes_are_indexed(self) -> None:
+        wt = _make_web_template()
+        wt["tree"]["children"][-1]["children"].append(
+            {
+                "id": "event",
+                "name": "Event",
+                "rmType": "EVENT",
+                "min": 0,
+                "max": -1,
+                "children": [
+                    {"id": "weight", "name": "Weight", "rmType": "DV_QUANTITY", "children": []}
+                ],
+            }
+        )
+        base = "adverse_reaction_list/adverse_reaction"
+        v = FlatValidator.from_web_template(wt, platform="better")
+        assert f"{base}:0/event:0/weight|magnitude" in v.valid_paths
+        assert v.validate({f"{base}:1/event:2/weight|magnitude": 1}).errors == []

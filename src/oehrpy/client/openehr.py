@@ -25,6 +25,7 @@ from typing import Any, TypeVar
 import httpx
 from defusedxml import ElementTree as ET
 
+from ..serialization.flat import FlatStyle
 from .auth import NO_AUTH, AuthMethod
 
 
@@ -497,6 +498,8 @@ class OpenEHRClient:
     config_class: type[OpenEHRConfig] = OpenEHRConfig
     #: Path of the vendor admin API relative to the base URL, if any.
     admin_prefix: str | None = None
+    #: FLAT path style the CDR expects (adapters override; Better is "indexed").
+    flat_style: FlatStyle = "unindexed"
     #: Whether ``/rest/status`` needs credentials.
     status_requires_auth: bool = True
     #: Whether the server honours ITS-REST's ``version`` filter on the template

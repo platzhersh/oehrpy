@@ -22,7 +22,15 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Literal
+
+FlatStyle = Literal["indexed", "unindexed"]
+"""FLAT path style.
+
+``indexed`` (Better): every repeatable node carries an index, e.g.
+``body_temperature:0/any_event:0/temperature|magnitude``.
+``unindexed`` (EHRBase 2.x): the index is left out for single items.
+"""
 
 
 @dataclass
@@ -364,6 +372,7 @@ class FlatBuilder:
 
 # Re-export for convenience
 __all__ = [
+    "FlatStyle",
     "FlatPath",
     "FlatContext",
     "FlatBuilder",
