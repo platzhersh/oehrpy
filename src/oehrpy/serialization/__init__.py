@@ -14,6 +14,7 @@ from .canonical import (
     register_type,
     to_canonical,
 )
+from .dialect import apply_dialect, apply_dialect_to_flat
 from .flat import (
     FlatBuilder,
     FlatContext,
@@ -23,6 +24,9 @@ from .flat import (
 )
 
 __all__ = [
+    # FLAT dialects
+    "apply_dialect",
+    "apply_dialect_to_flat",
     # Canonical JSON
     "from_canonical",
     "to_canonical",

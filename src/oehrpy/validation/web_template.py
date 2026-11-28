@@ -180,6 +180,11 @@ def enumerate_valid_paths(
 
         # For Better platform, also generate :0 indexed variants
         if dialect.index_single_occurrence:
+            ancestors = _index_multi_occurrence_path(node_path, parsed)
+            if ancestors != node_path:
+                paths.append(ancestors)
+                for suffix in suffixes:
+                    paths.append(ancestors + suffix)
             indexed_path = _add_index_to_path(node_path)
             if indexed_path != node_path:
                 paths.append(indexed_path)
@@ -188,6 +193,17 @@ def enumerate_valid_paths(
 
     paths.sort()
     return paths
+
+
+def _index_multi_occurrence_path(path: str, parsed: ParsedWebTemplate) -> str:
+    """Add ``:0`` to every segment whose node can occur more than once."""
+    out: list[str] = []
+    current = ""
+    for seg in path.split("/"):
+        current = f"{current}/{seg}" if current else seg
+        node = parsed.nodes.get(current)
+        out.append(f"{seg}:0" if node is not None and node.is_multi_occurrence else seg)
+    return "/".join(out)
 
 
 def _add_index_to_path(path: str) -> str:

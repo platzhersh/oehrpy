@@ -22,7 +22,13 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
-from typing import Any
+from typing import TYPE_CHECKING, Any
+
+from .dialect import apply_dialect_to_flat, resolve_dialect
+
+if TYPE_CHECKING:
+    from oehrpy.validation.platforms import PlatformDialect
+    from oehrpy.validation.web_template import ParsedWebTemplate
 
 
 @dataclass
@@ -256,16 +262,33 @@ class FlatBuilder:
         >>> flat_data = builder.build()
     """
 
-    def __init__(self, composition_prefix: str | None = None) -> None:
+    def __init__(
+        self,
+        composition_prefix: str | None = None,
+        dialect: PlatformDialect | str | None = None,
+        web_template: ParsedWebTemplate | None = None,
+    ) -> None:
         """Initialize the builder.
 
         Args:
             composition_prefix: Composition ID prefix for EHRBase 2.26.0+ format.
                               If None, uses legacy "ctx" format.
+            dialect: Target CDR dialect (``"ehrbase"`` or ``"better"``). Paths set
+                on the builder are written in the EHRBase style; with a dialect,
+                ``build()`` rewrites them for that platform (``:0`` indexes on
+                repeating nodes, ``any_event`` for Better). ``None`` leaves the
+                paths untouched.
+            web_template: Parsed Web Template of the target template. Required
+                with ``dialect`` because the right path form is template-specific.
         """
+        if dialect is not None and web_template is None:
+            msg = "web_template is required when a dialect is given"
+            raise ValueError(msg)
         self._data: dict[str, Any] = {}
         self._context = FlatContext()
         self._composition_prefix = composition_prefix
+        self._dialect = resolve_dialect(dialect) if dialect is not None else None
+        self._web_template = web_template
 
     def context(
         self,
@@ -359,6 +382,8 @@ class FlatBuilder:
                 result[f"{self._composition_prefix}/context/setting|value"] = "other care"
 
         result.update(self._data)
+        if self._dialect is not None and self._web_template is not None:
+            return apply_dialect_to_flat(result, self._dialect, self._web_template)
         return result
 
 

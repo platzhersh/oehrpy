@@ -15,9 +15,13 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from ..serialization.flat import FlatBuilder
+
+if TYPE_CHECKING:
+    from ..validation.platforms import PlatformDialect
+    from ..validation.web_template import ParsedWebTemplate
 
 
 @dataclass
@@ -71,6 +75,8 @@ class TemplateBuilder:
         language: str = "en",
         territory: str = "US",
         composition_prefix: str | None = None,
+        dialect: PlatformDialect | str | None = None,
+        web_template: ParsedWebTemplate | None = None,
     ):
         """Initialize the builder.
 
@@ -80,8 +86,17 @@ class TemplateBuilder:
             territory: Territory code (default: "US").
             composition_prefix: Composition ID for EHRBase 2.26.0+.
                 If None, uses "ctx" legacy format.
+            dialect: Target CDR dialect (``"ehrbase"`` or ``"better"``). The
+                builder methods write EHRBase-style paths; with a dialect
+                ``build()`` rewrites them for the platform. Requires
+                ``web_template``.
+            web_template: Parsed Web Template of the target template.
         """
-        self._flat = FlatBuilder(composition_prefix=composition_prefix)
+        self._flat = FlatBuilder(
+            composition_prefix=composition_prefix,
+            dialect=dialect,
+            web_template=web_template,
+        )
         self._flat.context(
             language=language,
             territory=territory,
@@ -193,6 +208,8 @@ class VitalSignsBuilder(TemplateBuilder):
         composer_name: str | None = None,
         language: str = "en",
         territory: str = "US",
+        dialect: PlatformDialect | str | None = None,
+        web_template: ParsedWebTemplate | None = None,
     ):
         """Initialize the VitalSignsBuilder.
 
@@ -200,6 +217,9 @@ class VitalSignsBuilder(TemplateBuilder):
             composer_name: Name of the composition author.
             language: Language code (default: "en").
             territory: Territory code (default: "US").
+            dialect: Target CDR dialect (``"ehrbase"`` or ``"better"``).
+            web_template: Parsed Web Template of the target server's template;
+                required with ``dialect``.
         """
         # Always use the composition prefix for EHRBase 2.26.0+ format
         super().__init__(
@@ -207,6 +227,8 @@ class VitalSignsBuilder(TemplateBuilder):
             language=language,
             territory=territory,
             composition_prefix=self._COMPOSITION_PREFIX,
+            dialect=dialect,
+            web_template=web_template,
         )
 
     def add_blood_pressure(
