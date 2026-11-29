@@ -1,6 +1,72 @@
 # CHANGELOG
 
 
+## v0.18.0 (2026-11-29)
+
+### Bug Fixes
+
+- Correct flat ctx keys, path validation and composition delete (#107)
+  ([#107](https://github.com/platzhersh/oehrpy/pull/107),
+  [`277db1c`](https://github.com/platzhersh/oehrpy/commit/277db1c207f78e8acd756b667271cbbe250ee277))
+
+### Build System
+
+- **deps**: Bump sharp from 0.35.4 to 0.35.5 in /website (#95)
+  ([#95](https://github.com/platzhersh/oehrpy/pull/95),
+  [`4ad6bc8`](https://github.com/platzhersh/oehrpy/commit/4ad6bc8699dddf0e90e1475f04a6bcd64dd3435a))
+
+- **deps**: Bump source-map-js from 1.2.1 to 1.2.2 in /website (#94)
+  ([#94](https://github.com/platzhersh/oehrpy/pull/94),
+  [`8e2e84e`](https://github.com/platzhersh/oehrpy/commit/8e2e84e2b735d2b554786e2f98875ed9472e7937))
+
+- **deps**: Bump undici from 8.11.2 to 8.12.3 in /website (#99)
+  ([#99](https://github.com/platzhersh/oehrpy/pull/99),
+  [`18bf690`](https://github.com/platzhersh/oehrpy/commit/18bf690c1010f9741485486da5de0deb178ae507))
+
+- **deps**: Bump vite from 8.3.0 to 8.3.4 in /website (#96)
+  ([#96](https://github.com/platzhersh/oehrpy/pull/96),
+  [`fa84434`](https://github.com/platzhersh/oehrpy/commit/fa8443471a468e66cdcd89bfb1dc0f985cfb5b02))
+
+- **deps**: Bump zod from 4.6.5 to 4.6.7 in /website (#103)
+  ([#103](https://github.com/platzhersh/oehrpy/pull/103),
+  [`2e73303`](https://github.com/platzhersh/oehrpy/commit/2e73303e16db98da764ab3e14e1d656196973efc))
+
+- **deps-dev**: Bump fast-uri from 3.1.2 to 3.1.9 in /vscode-extension (#102)
+  ([#102](https://github.com/platzhersh/oehrpy/pull/102),
+  [`cca1cea`](https://github.com/platzhersh/oehrpy/commit/cca1ceac616bc34cb8551f11cbfe66812d0dec3e))
+
+- **deps-dev**: Bump fast-uri from 3.1.8 to 3.1.9 in /website (#100)
+  ([#100](https://github.com/platzhersh/oehrpy/pull/100),
+  [`2e65ab3`](https://github.com/platzhersh/oehrpy/commit/2e65ab388b3fcb4375ebb4c107fd1fa95b3cbaee))
+
+- **deps-dev**: Bump markdown-it from 14.3.2 to 14.3.3 in /vscode-extension (#98)
+  ([#98](https://github.com/platzhersh/oehrpy/pull/98),
+  [`c1a1330`](https://github.com/platzhersh/oehrpy/commit/c1a13309e4c39487f819107d5d522fea17aaa740))
+
+- **deps-dev**: Bump undici from 7.30.0 to 7.30.1 in /vscode-extension (#101)
+  ([#101](https://github.com/platzhersh/oehrpy/pull/101),
+  [`ceb0d2b`](https://github.com/platzhersh/oehrpy/commit/ceb0d2bfd4144175b189b2a81281dc4f8dc77845))
+
+### Documentation
+
+- Add arc42 architecture documentation (#97) ([#97](https://github.com/platzhersh/oehrpy/pull/97),
+  [`f1dfe54`](https://github.com/platzhersh/oehrpy/commit/f1dfe543bae8f43ddbd2772419d4e80ec30dffbf))
+
+### Features
+
+- **serialization**: Add STRUCTURED serializer and FLAT style option (#105)
+  ([#105](https://github.com/platzhersh/oehrpy/pull/105),
+  [`8b03ab7`](https://github.com/platzhersh/oehrpy/commit/8b03ab71d543fa4e53dbdc67f70234014f9ebe4c))
+
+- **validation**: Add slot filling and duplicate name OPT lint checks (#106)
+  ([#106](https://github.com/platzhersh/oehrpy/pull/106),
+  [`128cc56`](https://github.com/platzhersh/oehrpy/commit/128cc567ade0c969e98528a9e2af737ffba6d774))
+
+- **website**: Add syntax highlighting to tool inputs (#108)
+  ([#108](https://github.com/platzhersh/oehrpy/pull/108),
+  [`2069603`](https://github.com/platzhersh/oehrpy/commit/2069603741bbda64e875fad037fe458d09af8812))
+
+
 ## v0.17.0 (2026-10-09)
 
 ### Bug Fixes
