@@ -174,7 +174,8 @@ const SIMSDT_SPEC_URL =
 // ── String helpers ──────────────────────────────────────────────────────────
 
 function stripIndices(path: string): string {
-  return path.replace(/:\d+/g, "");
+  // Only an :N that ends a path segment is an index
+  return path.replace(/:\d+(?=[/|]|$)/g, "");
 }
 
 /** Web Template node id of a name (mirrors _slugify in web_template.py). */
@@ -434,10 +435,8 @@ function isModifierPath(
   const suffix = rest.join("|");
   const known =
     validPathSet.has(base) ||
-    (platform === "better" &&
-      validPathSet.has(stripIndices(base)) &&
-      indicesFit(base, parsed));
-  if (!known) {
+    (platform === "better" && validPathSet.has(stripIndices(base)));
+  if (!known || (base.includes(":") && !indicesFit(base, parsed))) {
     return false;
   }
   if (suffix === "raw") {

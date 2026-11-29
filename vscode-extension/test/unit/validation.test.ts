@@ -300,6 +300,17 @@ const badSuffix = validateComposition(
 );
 assertEqual(badSuffix.errors.length, 2, "suffix index and extra delimiter are rejected");
 
+const badIndex = validateComposition(
+  {
+    "vitals/follow-up/ti:1me": "x",
+    "vitals/follow-up/time:0|raw": "x",
+    "vitals/follow-up/time:0|magnitude_status": "~",
+  },
+  vitals,
+  "better",
+);
+assertEqual(badIndex.errors.length, 3, "embedded and non-repeatable indices are rejected");
+
 console.log(`\n--- Results: ${passed} passed, ${failed} failed ---\n`);
 
 if (failed > 0) {

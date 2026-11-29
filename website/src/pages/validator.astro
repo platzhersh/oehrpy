@@ -807,7 +807,7 @@ function findSuggestion(invalidPath, validPaths) {
 function indicesFit(nodePath, paths) {
   var segments = nodePath.split('/');
   return segments.every(function(segment, i) {
-    var node = paths.get(segments.slice(0, i + 1).join('/').replace(/:\d+/g, ''));
+    var node = paths.get(segments.slice(0, i + 1).join('/').replace(/:\d+(?=\/|$)/g, ''));
     return !!node && (!/:\d+$/.test(segment) || node.repeatable);
   });
 }
@@ -834,7 +834,7 @@ function validateFlatJS(flatObj, parsedTemplate, platform) {
       var pipe = key.indexOf('|');
       var nodePart = pipe < 0 ? key : key.slice(0, pipe);
       var suffixPart = pipe < 0 ? '' : key.slice(pipe);
-      if (validPathSet.has(nodePart.replace(/:\d+/g, '') + suffixPart) && indicesFit(nodePart, paths)) continue;
+      if (validPathSet.has(nodePart.replace(/:\d+(?=\/|$)/g, '') + suffixPart) && indicesFit(nodePart, paths)) continue;
     }
 
     var suggestion = findSuggestion(key, validPaths);

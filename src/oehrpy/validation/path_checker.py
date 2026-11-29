@@ -143,8 +143,8 @@ class ValidationResult:
 
 
 def _strip_indices(path: str) -> str:
-    """Remove all :N index notations from a path."""
-    return re.sub(r":\d+", "", path)
+    """Remove the :N index notations that end a path segment."""
+    return re.sub(r":\d+(?=[/|]|$)", "", path)
 
 
 def _strip_node_indices(path: str) -> str:
@@ -304,10 +304,10 @@ def _is_modifier_path(
     """
     base, _, suffix = path.partition("|")
     if base not in valid_path_set and not (
-        flat_style == "indexed"
-        and _strip_indices(base) in valid_path_set
-        and _indices_fit(base, parsed)
+        flat_style == "indexed" and _strip_indices(base) in valid_path_set
     ):
+        return False
+    if ":" in base and not _indices_fit(base, parsed):
         return False
     if suffix == "raw":
         return True
