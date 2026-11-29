@@ -28,7 +28,7 @@ class PlatformDialect:
     def description(self) -> str:
         parts: list[str] = []
         if self.uses_index_notation:
-            parts.append(":0 indexing on all nodes")
+            parts.append("optional :N indices on repeatable nodes")
         else:
             parts.append("no :0 indexing on single-occurrence")
         if self.includes_any_event:

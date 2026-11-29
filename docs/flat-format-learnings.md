@@ -235,6 +235,11 @@ always returns a full example. It also only accepts its own media types
 ```
 **Error:** Incomplete composition, missing required fields
 
+This applies to attribute-style keys under `ctx/` (`ctx/language|code`,
+`ctx/composer|name`), which EHRBase 2.26.0 rejects with `Composition missing
+mandatory attribute: composer`. The shorthand keys (`ctx/language`,
+`ctx/territory`, `ctx/composer_name`) are accepted (checked against 2.26.0).
+
 ### ✅ Correct Format
 ```json
 {
@@ -249,7 +254,7 @@ always returns a full example. It also only accepts its own media types
 
 ### FlatContext Changes
 - `to_flat()` now accepts `prefix` parameter
-- Default: `"ctx"` (legacy format)
+- Default: `"ctx"`, which emits the shorthand keys (`ctx/language`, `ctx/composer_name`, ...)
 - EHRBase 2.26.0+: Use composition tree ID (e.g., `"vital_signs_observations"`)
 
 ### FlatBuilder Changes

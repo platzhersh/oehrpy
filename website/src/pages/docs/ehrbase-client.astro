@@ -36,6 +36,10 @@ import DocsLayout from "../../layouts/DocsLayout.astro";
         format=<span class="string">"FLAT"</span>
     )</code></pre>
 
+  <h2 id="deleting-and-errors">Deleting Compositions and Errors</h2>
+  <p><code>delete_composition</code> takes the full version UID of the latest version (<code>uuid::system::version</code>), which is what <code>result.uid</code> holds. Reading a deleted composition raises <code>CompositionDeletedError</code>, a subclass of <code>NotFoundError</code>. Error messages include the server&#39;s explanation, and a JSON error body is available as <code>exception.response</code>.</p>
+  <pre><code><span class="keyword">await</span> client.delete_composition(ehr.ehr_id, result.uid)</code></pre>
+
   <h2 id="querying-with-aql">Querying with AQL</h2>
   <pre><code><span class="comment"># Execute AQL query</span>
 query_result = <span class="keyword">await</span> client.query(

@@ -150,9 +150,9 @@ builder.add_oxygen_saturation(spo2=<span class="string">98</span>)
 <span class="comment"># Build FLAT format for EHRBase</span>
 flat_data = builder.build()
 <span class="comment"># &#123;</span>
-<span class="comment">#   "ctx/language": "en",</span>
-<span class="comment">#   "ctx/territory": "US",</span>
-<span class="comment">#   "vital_signs/blood_pressure:0/any_event:0/systolic|magnitude": 120,</span>
+<span class="comment">#   "vital_signs_observations/language|code": "en",</span>
+<span class="comment">#   "vital_signs_observations/territory|code": "US",</span>
+<span class="comment">#   "vital_signs_observations/vital_signs/blood_pressure/systolic|magnitude": 120,</span>
 <span class="comment">#   ...</span>
 <span class="comment"># &#125;</span></code></pre>
 

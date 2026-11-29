@@ -110,10 +110,18 @@ class FlatContext:
     def to_flat(self, prefix: str = "ctx") -> dict[str, Any]:
         """Convert context to FLAT format.
 
+        With the ``ctx`` prefix the simplified-format shorthand keys are
+        emitted (``ctx/language``, ``ctx/composer_name``, ...), which differ
+        from the attribute paths used under a composition ID
+        (``<id>/language|code``, ``<id>/composer|name``, ...).
+
         Args:
             prefix: Path prefix to use. Use "ctx" for legacy format,
                    or composition ID (e.g., "vital_signs_observations") for EHRBase 2.26.0+.
         """
+        if prefix == "ctx":
+            return self._to_ctx()
+
         result: dict[str, Any] = {
             f"{prefix}/language|terminology": "ISO_639-1",
             f"{prefix}/language|code": self.language,
@@ -148,6 +156,30 @@ class FlatContext:
         if self.participation_id:
             result[f"{prefix}/participation_id"] = self.participation_id
 
+        return result
+
+    def _to_ctx(self) -> dict[str, Any]:
+        """Context as ``ctx/`` shorthand keys (the inverse of :meth:`from_flat`)."""
+        result: dict[str, Any] = {
+            "ctx/language": self.language,
+            "ctx/territory": self.territory,
+        }
+        optional = {
+            "composer_name": self.composer_name,
+            "composer_id": self.composer_id,
+            "id_scheme": self.id_scheme,
+            "id_namespace": self.id_namespace,
+            "health_care_facility|name": self.health_care_facility_name,
+            "health_care_facility|id": self.health_care_facility_id,
+            "time": self.time,
+            "end_time": self.end_time,
+            "history_origin": self.history_origin,
+            "participation_name": self.participation_name,
+            "participation_function": self.participation_function,
+            "participation_mode": self.participation_mode,
+            "participation_id": self.participation_id,
+        }
+        result.update({f"ctx/{key}": value for key, value in optional.items() if value})
         return result
 
     @classmethod

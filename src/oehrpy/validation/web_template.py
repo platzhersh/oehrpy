@@ -69,27 +69,38 @@ def _detect_rename(node_data: dict[str, Any], node_id: str) -> str | None:
         localized: str | None = localized_names.get("en") or next(
             iter(localized_names.values()), None
         )
-        if localized:
-            slug = _slugify(localized)
-            if slug != node_id:
-                return localized
+        if localized and not _matches_id(localized, node_id):
+            return localized
 
     # Check explicit originalName field (some web template formats)
     original_name: str | None = node_data.get("originalName")
-    if original_name:
-        slug = _slugify(original_name)
-        if slug != node_id:
-            return original_name
+    if original_name and not _matches_id(original_name, node_id):
+        return original_name
 
     return None
 
 
 def _slugify(name: str) -> str:
-    """Convert a human-readable name to a FLAT path slug."""
-    slug = name.lower().strip()
-    slug = re.sub(r"[\s/]+", "_", slug)
-    slug = re.sub(r"[^a-z0-9_]", "", slug)
-    return slug
+    """Derive a Web Template node id from a human-readable name.
+
+    Letters (including non-ASCII), digits, ``_``, ``.`` and ``-`` are kept;
+    every other run of characters becomes one underscore. An empty result is
+    ``id`` and a leading digit is prefixed with ``a``.
+    """
+    slug = re.sub(r"[^\w.-]", "_", name)
+    slug = re.sub(r"_+", "_", slug).lower().strip("_")
+    if not slug:
+        return "id"
+    return f"a{slug}" if slug[0].isdigit() else slug
+
+
+def _matches_id(name: str, node_id: str) -> bool:
+    """Whether *node_id* is the id generated for *name*.
+
+    Ids are made unique among siblings by appending a number.
+    """
+    slug = _slugify(name)
+    return node_id.startswith(slug) and re.fullmatch(r"_?\d*", node_id[len(slug) :]) is not None
 
 
 def parse_web_template(web_template: dict[str, Any]) -> ParsedWebTemplate:

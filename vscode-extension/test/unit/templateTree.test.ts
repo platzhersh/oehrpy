@@ -380,7 +380,7 @@ for (const rmType of expectedDataTypes) {
 console.log("\nVALID_SUFFIXES — exported map:");
 
 assert(Array.isArray(VALID_SUFFIXES["DV_QUANTITY"]), "VALID_SUFFIXES has DV_QUANTITY entry");
-assertEqual(VALID_SUFFIXES["DV_QUANTITY"].length, 5, "DV_QUANTITY has 5 suffixes");
+assertEqual(VALID_SUFFIXES["DV_QUANTITY"].length, 6, "DV_QUANTITY has 6 suffixes");
 assert(Array.isArray(VALID_SUFFIXES["DV_PARSABLE"]), "VALID_SUFFIXES has DV_PARSABLE entry");
 assert(VALID_SUFFIXES["DV_PARSABLE"].includes("|formalism"), "DV_PARSABLE has |formalism suffix");
 assert(Array.isArray(VALID_SUFFIXES["CODE_PHRASE"]), "VALID_SUFFIXES has CODE_PHRASE entry");

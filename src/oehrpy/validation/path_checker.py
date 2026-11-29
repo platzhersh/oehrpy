@@ -9,7 +9,11 @@ from typing import Literal
 from oehrpy.serialization.flat import FlatStyle
 from oehrpy.validation.platforms import PlatformType, resolve_flat_style
 from oehrpy.validation.required_fields import (
+    BARE_VALUE_STATUS_TYPES,
+    CTX_SATISFIES,
     REQUIRED_FIELD_GROUPS,
+    RM_ATTRIBUTE_SEGMENTS,
+    STATUS_SUFFIXES,
     VALID_SUFFIXES,
 )
 from oehrpy.validation.suggestions import suggest_path, suggest_segment
@@ -40,14 +44,70 @@ _CTX_ALLOWED_BASES: frozenset[str] = frozenset(
         "ctx/participation_mode",
         "ctx/participation_id",
         "ctx/setting",
+        "ctx/category",
+        "ctx/composer_self",
+        "ctx/healthcare_facility",
+        "ctx/location",
+        "ctx/provider_name",
+        "ctx/provider_id",
+        "ctx/participation_identifiers",
+        "ctx/action_time",
+        "ctx/action_ism_transition_current_state",
+        "ctx/instruction_narrative",
+        "ctx/activity_timing",
+        "ctx/tags",
+        "ctx/workflow_id",
     }
 )
 
 
 def _is_valid_ctx_path(path: str) -> bool:
-    """Return True if *path* is a known ctx/ shorthand (with or without |attribute)."""
-    base = path.split("|")[0]
+    """Return True if *path* is a known ctx/ shorthand.
+
+    ``|attribute`` suffixes and ``:N`` indices (repeated participations) are
+    ignored.
+    """
+    base = _strip_indices(path.split("|")[0])
     return base in _CTX_ALLOWED_BASES
+
+
+def _indices_fit(path: str, parsed: ParsedWebTemplate) -> bool:
+    """Whether every ``:N`` in *path* is on a repeatable node.
+
+    In indexed style any such index is optional, so partly indexed paths are
+    fine. A path through a node that is not in the template does not fit.
+    """
+    segments = path.split("/")
+    for end in range(1, len(segments) + 1):
+        node = parsed.get_node(_strip_indices("/".join(segments[:end])))
+        if node is None:
+            return False
+        if re.search(r":\d+$", segments[end - 1]) and not node.is_multi_occurrence:
+            return False
+    return True
+
+
+def _is_rm_attribute_path(path: str, parsed: ParsedWebTemplate, flat_style: FlatStyle) -> bool:
+    """Whether *path* sets an underscore RM attribute on a node of the template.
+
+    E.g. ``<node>/_null_flavour|code``. The node before the first underscore
+    segment must exist, may only be indexed where it is repeatable, and the
+    segment must be a known RM attribute. Anything below it is accepted as is.
+    """
+    segments = path.split("|")[0].split("/")
+    for i, segment in enumerate(segments):
+        if not segment.startswith("_"):
+            continue
+        if i == 0 or re.sub(r":\d+$", "", segment) not in RM_ATTRIBUTE_SEGMENTS:
+            return False
+        node_path = "/".join(segments[:i])
+        if flat_style == "indexed":
+            return _indices_fit(node_path, parsed)
+        # Unindexed style takes indices on repeatable nodes only
+        return parsed.get_node(_strip_indices(node_path)) is not None and (
+            ":" not in node_path or _indices_fit(node_path, parsed)
+        )
+    return False
 
 
 @dataclass
@@ -122,9 +182,7 @@ def _check_index_issues(
                 return ValidationError(
                     path=path,
                     error_type="index_mismatch",
-                    message=(
-                        "The indexed FLAT style (Better) requires :0 index notation on array paths."
-                    ),
+                    message="This path matches the template only with a :0 index.",
                     suggestion=candidate,
                 )
 
@@ -227,6 +285,40 @@ def _check_renamed_segment(
     return None, None
 
 
+def _is_modifier_path(
+    path: str,
+    parsed: ParsedWebTemplate,
+    flat_style: FlatStyle,
+    valid_path_set: set[str],
+) -> bool:
+    """Whether *path* uses a suffix that is valid but not enumerated.
+
+    ``|raw`` replaces any data value with canonical JSON; the status suffixes
+    also apply to types whose value sits on the bare path.
+    """
+    base, _, suffix = path.partition("|")
+    if base not in valid_path_set and not (
+        flat_style == "indexed"
+        and _strip_indices(base) in valid_path_set
+        and _indices_fit(base, parsed)
+    ):
+        return False
+    if suffix == "raw":
+        return True
+    node = parsed.get_node(_strip_indices(base))
+    return (
+        node is not None and node.rm_type in BARE_VALUE_STATUS_TYPES and suffix in STATUS_SUFFIXES
+    )
+
+
+def _satisfied_by_ctx(required_field: str, flat_keys: set[str]) -> bool:
+    """Whether ctx/ shorthand (explicit or server default) covers a required field."""
+    ctx_keys = CTX_SATISFIES.get(required_field)
+    if ctx_keys is None:
+        return False
+    return not ctx_keys or any(key.split("|")[0] in ctx_keys for key in flat_keys)
+
+
 def validate_composition(
     flat_composition: dict[str, object],
     parsed: ParsedWebTemplate,
@@ -274,8 +366,18 @@ def validate_composition(
         if path in valid_path_set:
             continue
 
-        # Indexed style: any :N index is fine where :0 is (second item etc.)
-        if style == "indexed" and re.sub(r":\d+", ":0", path) in valid_path_set:
+        # Indexed style: indices are optional and may be any :N on repeatable
+        # nodes
+        if (
+            style == "indexed"
+            and _strip_indices(path) in valid_path_set
+            and _indices_fit(path.split("|")[0], parsed)
+        ):
+            continue
+
+        if _is_rm_attribute_path(path, parsed, style) or _is_modifier_path(
+            path, parsed, style, valid_path_set
+        ):
             continue
 
         # Try to diagnose WHY it's invalid, in order of specificity
@@ -349,6 +451,8 @@ def validate_composition(
     flat_keys = set(flat_composition.keys())
     for group in REQUIRED_FIELD_GROUPS:
         found = any(f"{parsed.tree_id}/{f}" in flat_keys for f in group)
+        if not found and has_ctx_keys:
+            found = any(_satisfied_by_ctx(f, flat_keys) for f in group)
         if not found:
             full_path = f"{parsed.tree_id}/{group[0]}"
             warnings.append(
