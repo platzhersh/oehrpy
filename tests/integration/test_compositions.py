@@ -1,5 +1,7 @@
 """Integration tests for composition operations with EHRBase."""
 
+from datetime import datetime, timezone
+
 import pytest
 
 from oehrpy.client import (
@@ -133,6 +135,58 @@ class TestCompositionOperations:
         assert retrieved.composition is not None
         # JSON/Canonical format should have _type fields
         assert "_type" in retrieved.composition
+
+    async def test_canonical_format_is_accepted(
+        self,
+        ehrbase_client: EHRBaseClient,
+        test_ehr: str,
+        vital_signs_template: str,
+    ) -> None:
+        """The default (CANONICAL) format works for reads and writes."""
+        builder = VitalSignsBuilder(composer_name="Dr. Default Format Test")
+        builder.add_pulse(rate=72)
+
+        created = await ehrbase_client.create_composition(
+            ehr_id=test_ehr,
+            template_id=vital_signs_template,
+            composition=builder.build(),
+            format=CompositionFormat.FLAT,
+        )
+
+        retrieved = await ehrbase_client.get_composition(
+            ehr_id=test_ehr,
+            composition_uid=created.uid,
+        )
+        assert retrieved.uid == created.uid
+        assert retrieved.composition is not None
+        assert retrieved.composition["_type"] == "COMPOSITION"
+
+        versioned_object_uid = created.uid.split("::")[0]
+        at_time = await ehrbase_client.get_composition_at_time(
+            ehr_id=test_ehr,
+            versioned_object_uid=versioned_object_uid,
+            version_at_time=datetime.now(timezone.utc).isoformat(),
+        )
+        assert at_time.uid == created.uid
+
+        canonical = {k: v for k, v in retrieved.composition.items() if k != "uid"}
+        copy = await ehrbase_client.create_composition(
+            ehr_id=test_ehr,
+            template_id=vital_signs_template,
+            composition=canonical,
+            format=CompositionFormat.CANONICAL,
+        )
+        assert copy.uid and copy.uid != created.uid
+
+        updated = await ehrbase_client.update_composition(
+            ehr_id=test_ehr,
+            versioned_object_uid=versioned_object_uid,
+            preceding_version_uid=created.uid,
+            composition=canonical,
+            template_id=vital_signs_template,
+            format=CompositionFormat.CANONICAL,
+        )
+        assert updated.uid and updated.uid.endswith("::2")
 
     async def test_update_composition(
         self,

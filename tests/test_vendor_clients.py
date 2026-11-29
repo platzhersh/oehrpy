@@ -360,6 +360,41 @@ class TestCompositionRequests:
         await client.get_composition(EHR_ID, VERSION_UID, format=CompositionFormat.FLAT)
         assert recorder.last.url.params["format"] == "FLAT"
 
+    @pytest.mark.parametrize(
+        "kwargs",
+        [{}, {"format": "CANONICAL"}, {"format": CompositionFormat.CANONICAL}],
+    )
+    @pytest.mark.asyncio()
+    async def test_ehrbase_canonical_reads_request_json(self, kwargs: dict[str, Any]) -> None:
+        recorder = Recorder(httpx.Response(200, json={}))
+        client = _ehrbase(recorder)
+        await client.get_composition(EHR_ID, VERSION_UID, **kwargs)
+        assert recorder.last.url.params["format"] == "JSON"
+        await client.get_composition_at_time(EHR_ID, "x", "2026-01-01T00:00:00Z", **kwargs)
+        assert recorder.last.url.params["format"] == "JSON"
+        assert recorder.last.url.params["version_at_time"] == "2026-01-01T00:00:00Z"
+
+    @pytest.mark.parametrize("fmt", ["CANONICAL", CompositionFormat.CANONICAL])
+    @pytest.mark.asyncio()
+    async def test_ehrbase_canonical_writes_request_json(self, fmt: str) -> None:
+        recorder = Recorder(httpx.Response(200, json={"uid": {"value": VERSION_UID}}))
+        client = _ehrbase(recorder)
+        await client.create_composition(EHR_ID, {"_type": "COMPOSITION"}, format=fmt)
+        assert recorder.last.url.params["format"] == "JSON"
+        await client.update_composition(EHR_ID, "x", VERSION_UID, {}, format=fmt)
+        assert recorder.last.url.params["format"] == "JSON"
+
+    @pytest.mark.parametrize("client_class", [OpenEHRClient, FerroEHRClient])
+    @pytest.mark.asyncio()
+    async def test_spec_clients_default_read_sends_no_format_param(
+        self, client_class: type[OpenEHRClient]
+    ) -> None:
+        recorder = Recorder(httpx.Response(200, json={}))
+        client = _wire(client_class(base_url="http://localhost:8080"), recorder)
+        await client.get_composition(EHR_ID, VERSION_UID)
+        assert recorder.last.headers["Accept"] == "application/json"
+        assert "format" not in recorder.last.url.params
+
     @pytest.mark.asyncio()
     async def test_ferroehr_update_204_quoted_if_match(self) -> None:
         new_uid = VERSION_UID.replace("::1", "::2")

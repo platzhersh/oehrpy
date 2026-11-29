@@ -3,9 +3,10 @@ EHRBase REST client implementation.
 
 :class:`EHRBaseClient` is a thin adapter over the vendor-neutral
 :class:`~oehrpy.client.OpenEHRClient` that keeps EHRBase's deviations from
-ITS-REST: composition formats selected via the ``format`` query parameter,
-the ``.schema`` FLAT media types, unquoted ``If-Match`` values and the admin
-API mounted at ``{base}/rest/admin``. See ADR-0011.
+ITS-REST: composition formats selected via the ``format`` query parameter
+(where canonical JSON is called ``JSON``), the ``.schema`` FLAT media types,
+unquoted ``If-Match`` values and the admin API mounted at ``{base}/rest/admin``.
+See ADR-0011.
 
 All names historically importable from this module are re-exported here.
 
@@ -141,6 +142,11 @@ class EHRBaseClient(OpenEHRClient):
         # EHRBase accepts the bare version UID
         return version_uid
 
+    @staticmethod
+    def _query_format(format: str | None) -> str | None:
+        """``format`` query value: EHRBase answers 406 to ``CANONICAL``."""
+        return CompositionFormat.JSON.value if format == CompositionFormat.CANONICAL else format
+
     def _composition_write_request(
         self, format: str | None, template_id: str | None
     ) -> tuple[dict[str, str], dict[str, str]]:
@@ -152,14 +158,15 @@ class EHRBaseClient(OpenEHRClient):
         params: dict[str, str] = {}
         if template_id:
             params["templateId"] = template_id
-        if format:
-            params["format"] = format
+        if query_format := self._query_format(format):
+            params["format"] = query_format
         return headers, params
 
     def _composition_read_request(
         self, format: str | None
     ) -> tuple[dict[str, str], dict[str, str]]:
-        return {}, ({"format": format} if format else {})
+        query_format = self._query_format(format)
+        return {}, ({"format": query_format} if query_format else {})
 
     async def delete_template(
         self,
