@@ -4,6 +4,7 @@ import SiteHeader from "../components/SiteHeader.astro";
 import ToolTitle from "../components/ToolTitle.astro";
 import ToolAbout from "../components/ToolAbout.astro";
 import { toolJsonLd } from "../utils/structured-data";
+import "../styles/code-editor.css";
 import "../styles/pages/converter.css";
 ---
 <Layout
@@ -123,7 +124,10 @@ import "../styles/pages/converter.css";
     <p>No. The conversion runs entirely in your browser.</p>
 </ToolAbout>
 
+<script is:inline src="/code-editor.js"></script>
 <script is:inline>
+CodeEditor.attach(document.getElementById('input-editor'), 'json');
+
 // ── State ──
 let currentMode = 'canonical';  // 'canonical' or 'flat'
 let currentPlatform = 'ehrbase'; // 'ehrbase' or 'better'
