@@ -44,7 +44,13 @@ services:
       postgres:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8080/ehrbase/rest/status"]
+      # The image has no curl, and BusyBox wget needs the Basic auth header built by hand.
+      test:
+        - CMD-SHELL
+        - >-
+          wget -q -O /dev/null
+          --header "Authorization: Basic $$(printf '%s:%s' "$$SECURITY_AUTHUSER" "$$SECURITY_AUTHPASSWORD" | base64 | tr -d '\n')"
+          http://localhost:8080/ehrbase/rest/status
       interval: 10s
       timeout: 5s
       retries: 15
