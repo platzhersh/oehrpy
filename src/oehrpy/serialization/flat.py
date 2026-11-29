@@ -110,10 +110,18 @@ class FlatContext:
     def to_flat(self, prefix: str = "ctx") -> dict[str, Any]:
         """Convert context to FLAT format.
 
+        With the ``ctx`` prefix the simplified-format shorthand keys are
+        emitted (``ctx/language``, ``ctx/composer_name``, ...), which differ
+        from the attribute paths used under a composition ID
+        (``<id>/language|code``, ``<id>/composer|name``, ...).
+
         Args:
             prefix: Path prefix to use. Use "ctx" for legacy format,
                    or composition ID (e.g., "vital_signs_observations") for EHRBase 2.26.0+.
         """
+        if prefix == "ctx":
+            return self._to_ctx()
+
         result: dict[str, Any] = {
             f"{prefix}/language|terminology": "ISO_639-1",
             f"{prefix}/language|code": self.language,
@@ -148,6 +156,30 @@ class FlatContext:
         if self.participation_id:
             result[f"{prefix}/participation_id"] = self.participation_id
 
+        return result
+
+    def _to_ctx(self) -> dict[str, Any]:
+        """Context as ``ctx/`` shorthand keys (the inverse of :meth:`from_flat`)."""
+        result: dict[str, Any] = {
+            "ctx/language": self.language,
+            "ctx/territory": self.territory,
+        }
+        optional = {
+            "composer_name": self.composer_name,
+            "composer_id": self.composer_id,
+            "id_scheme": self.id_scheme,
+            "id_namespace": self.id_namespace,
+            "health_care_facility|name": self.health_care_facility_name,
+            "health_care_facility|id": self.health_care_facility_id,
+            "time": self.time,
+            "end_time": self.end_time,
+            "history_origin": self.history_origin,
+            "participation_name": self.participation_name,
+            "participation_function": self.participation_function,
+            "participation_mode": self.participation_mode,
+            "participation_id": self.participation_id,
+        }
+        result.update({f"ctx/{key}": value for key, value in optional.items() if value})
         return result
 
     @classmethod
@@ -324,10 +356,24 @@ class FlatBuilder:
         self._data[f"{path}|terminology"] = terminology
         return self
 
-    def set_proportion(self, path: str, numerator: float, denominator: float) -> FlatBuilder:
-        """Set a DV_PROPORTION at the given path."""
+    def set_proportion(
+        self,
+        path: str,
+        numerator: float,
+        denominator: float,
+        proportion_type: int | None = None,
+    ) -> FlatBuilder:
+        """Set a DV_PROPORTION at the given path.
+
+        ``proportion_type`` is the mandatory ``DV_PROPORTION.type``: 0 ratio,
+        1 unitary, 2 percent, 3 fraction, 4 integer fraction. If omitted it is
+        2 for a denominator of 100, 1 for a denominator of 1, otherwise 0.
+        """
+        if proportion_type is None:
+            proportion_type = 2 if denominator == 100 else 1 if denominator == 1 else 0
         self._data[f"{path}|numerator"] = numerator
         self._data[f"{path}|denominator"] = denominator
+        self._data[f"{path}|type"] = proportion_type
         return self
 
     def set_text(self, path: str, value: str) -> FlatBuilder:

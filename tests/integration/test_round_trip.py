@@ -56,12 +56,16 @@ class TestRoundTripWorkflows:
         assert composer in composer_values, f"Expected composer '{composer}' in {composer_values}"
 
         # Check language (may be in ctx/ or composition path)
-        language_keys = [k for k in flat_data if "language" in k and "code" in k]
+        language_keys = [
+            k for k in flat_data if k == "ctx/language" or ("language" in k and "code" in k)
+        ]
         language_values = [flat_data[k] for k in language_keys]
         assert "en" in language_values, f"Expected language 'en' in {language_values}"
 
         # Check territory (may be in ctx/ or composition path)
-        territory_keys = [k for k in flat_data if "territory" in k and "code" in k]
+        territory_keys = [
+            k for k in flat_data if k == "ctx/territory" or ("territory" in k and "code" in k)
+        ]
         territory_values = [flat_data[k] for k in territory_keys]
         assert "US" in territory_values, f"Expected territory 'US' in {territory_values}"
 

@@ -110,7 +110,63 @@ const CTX_ALLOWED_BASES = new Set<string>([
   "ctx/participation_mode",
   "ctx/participation_id",
   "ctx/setting",
+  "ctx/category",
+  "ctx/composer_self",
+  "ctx/healthcare_facility",
+  "ctx/location",
+  "ctx/provider_name",
+  "ctx/provider_id",
+  "ctx/participation_identifiers",
+  "ctx/action_time",
+  "ctx/action_ism_transition_current_state",
+  "ctx/instruction_narrative",
+  "ctx/activity_timing",
+  "ctx/tags",
+  "ctx/workflow_id",
 ]);
+
+// Mirrors CTX_SATISFIES in required_fields.py. An empty list means the server
+// supplies a default for any composition using ctx/ shorthand.
+const CTX_COMPOSER = ["ctx/composer_name", "ctx/composer_id", "ctx/composer_self"];
+const CTX_SATISFIES: Record<string, string[]> = {
+  "category|code": [],
+  "category|value": [],
+  "category|terminology": [],
+  "language|code": ["ctx/language"],
+  "language|terminology": ["ctx/language"],
+  "territory|code": ["ctx/territory"],
+  "territory|terminology": ["ctx/territory"],
+  "composer|name": CTX_COMPOSER,
+  "context/start_time": [],
+  "context/setting|code": [],
+  "context/setting|value": [],
+  "context/setting|terminology": [],
+};
+
+// Mirrors RM_ATTRIBUTE_SEGMENTS in required_fields.py
+const RM_ATTRIBUTE_SEGMENTS = new Set<string>([
+  "_end_time",
+  "_feeder_audit",
+  "_health_care_facility",
+  "_instruction_details",
+  "_link",
+  "_location",
+  "_mapping",
+  "_name",
+  "_normal_range",
+  "_null_flavour",
+  "_other_participation",
+  "_other_reference_ranges",
+  "_participation",
+  "_provider",
+  "_subject",
+  "_uid",
+  "_wf_definition",
+  "_work_flow_id",
+]);
+
+const BARE_VALUE_STATUS_TYPES = new Set(["DV_DATE_TIME", "DV_DATE", "DV_TIME", "DV_DURATION"]);
+const STATUS_SUFFIXES = new Set(["normal_status", "magnitude_status"]);
 
 const SIMSDT_SPEC_URL =
   "https://specifications.openehr.org/releases/ITS-REST/latest/simplified_data_template.html";
@@ -118,14 +174,27 @@ const SIMSDT_SPEC_URL =
 // ── String helpers ──────────────────────────────────────────────────────────
 
 function stripIndices(path: string): string {
-  return path.replace(/:\d+/g, "");
+  // Only an :N that ends a path segment is an index
+  return path.replace(/:\d+(?=[/|]|$)/g, "");
 }
 
+/** Web Template node id of a name (mirrors _slugify in web_template.py). */
 function slugify(name: string): string {
-  let slug = name.toLowerCase().trim();
-  slug = slug.replace(/[\s/]+/g, "_");
-  slug = slug.replace(/[^a-z0-9_]/g, "");
-  return slug;
+  const slug = name
+    .replace(/[^\p{L}\p{N}_.-]/gu, "_")
+    .replace(/_+/g, "_")
+    .toLowerCase()
+    .replace(/^_|_$/g, "");
+  if (slug === "") {
+    return "id";
+  }
+  return /^\p{Nd}/u.test(slug) ? `a${slug}` : slug;
+}
+
+/** Ids are made unique among siblings by appending a number. */
+function matchesId(name: string, nodeId: string): boolean {
+  const slug = slugify(name);
+  return nodeId.startsWith(slug) && /^_?\d*$/.test(nodeId.slice(slug.length));
 }
 
 function rmTypeOf(node: RawNode): string {
@@ -217,13 +286,13 @@ function detectRename(node: RawNode, nodeId: string): string | null {
   const localizedValues = Object.values(localizedNames);
   if (localizedValues.length > 0) {
     const localized = localizedNames["en"] ?? localizedValues[0];
-    if (localized && slugify(localized) !== nodeId) {
+    if (localized && !matchesId(localized, nodeId)) {
       return localized;
     }
   }
 
   const originalName = node.originalName;
-  if (originalName && slugify(originalName) !== nodeId) {
+  if (originalName && !matchesId(originalName, nodeId)) {
     return originalName;
   }
 
@@ -318,8 +387,67 @@ export function enumerateValidPaths(
 
 // ── Individual diagnosis checks (mirror path_checker.py) ─────────────────────
 
+/** Strip :N from the node part only; the |suffix is left unchanged. */
+function stripNodeIndices(path: string): string {
+  const pipe = path.indexOf("|");
+  return pipe < 0
+    ? stripIndices(path)
+    : stripIndices(path.slice(0, pipe)) + path.slice(pipe);
+}
+
 function isValidCtxPath(path: string): boolean {
-  return CTX_ALLOWED_BASES.has(path.split("|")[0]);
+  return CTX_ALLOWED_BASES.has(stripIndices(path.split("|")[0]));
+}
+
+function isRepeatable(node: ParsedNode): boolean {
+  return node.max === -1 || node.max > 1;
+}
+
+/** Whether the path's nodes exist and every :N is on a repeatable one. */
+function indicesFit(path: string, parsed: ParsedWebTemplate): boolean {
+  const segments = path.split("/");
+  return segments.every((segment, i) => {
+    const node = parsed.nodes.get(stripIndices(segments.slice(0, i + 1).join("/")));
+    return node !== undefined && (!/:\d+$/.test(segment) || isRepeatable(node));
+  });
+}
+
+/** Whether the path sets an underscore RM attribute on a template node. */
+function isRmAttributePath(path: string, parsed: ParsedWebTemplate): boolean {
+  const segments = path.split("|")[0].split("/");
+  const i = segments.findIndex((s) => s.startsWith("_"));
+  return (
+    i > 0 &&
+    RM_ATTRIBUTE_SEGMENTS.has(segments[i].replace(/:\d+$/, "")) &&
+    indicesFit(segments.slice(0, i).join("/"), parsed)
+  );
+}
+
+/** Whether the path uses a suffix that is valid but not enumerated. */
+function isModifierPath(
+  path: string,
+  parsed: ParsedWebTemplate,
+  platform: Platform,
+  validPathSet: Set<string>,
+): boolean {
+  // Everything after the first "|" is the suffix, so extra delimiters fail
+  const [base, ...rest] = path.split("|");
+  const suffix = rest.join("|");
+  const known =
+    validPathSet.has(base) ||
+    (platform === "better" && validPathSet.has(stripIndices(base)));
+  if (!known || (base.includes(":") && !indicesFit(base, parsed))) {
+    return false;
+  }
+  if (suffix === "raw") {
+    return true;
+  }
+  const node = parsed.nodes.get(stripIndices(base));
+  return (
+    node !== undefined &&
+    BARE_VALUE_STATUS_TYPES.has(node.rmType) &&
+    STATUS_SUFFIXES.has(suffix)
+  );
 }
 
 function checkIndexIssue(
@@ -355,7 +483,7 @@ function checkIndexIssue(
         return {
           path,
           error_type: "index_mismatch",
-          message: "Better platform requires :0 index notation on array paths.",
+          message: "This path matches the template only with a :0 index.",
           suggestion: candidate,
           valid_alternatives: [],
         };
@@ -455,6 +583,17 @@ function checkRenamedSegment(
   return [null, null];
 }
 
+function satisfiedByCtx(requiredField: string, flatKeys: Set<string>): boolean {
+  const ctxKeys: string[] | undefined = CTX_SATISFIES[requiredField];
+  if (ctxKeys === undefined) {
+    return false;
+  }
+  return (
+    ctxKeys.length === 0 ||
+    [...flatKeys].some((key) => ctxKeys.includes(key.split("|")[0]))
+  );
+}
+
 // ── Public API ───────────────────────────────────────────────────────────────
 
 export function validateComposition(
@@ -489,6 +628,19 @@ export function validateComposition(
     }
 
     if (validPathSet.has(path)) {
+      continue;
+    }
+
+    // Indices are optional for Better and may be any :N on repeatable nodes
+    if (
+      platform === "better" &&
+      validPathSet.has(stripNodeIndices(path)) &&
+      indicesFit(path.split("|")[0], parsed)
+    ) {
+      continue;
+    }
+
+    if (isRmAttributePath(path, parsed) || isModifierPath(path, parsed, platform, validPathSet)) {
       continue;
     }
 
@@ -558,7 +710,9 @@ export function validateComposition(
 
   const flatKeys = new Set(Object.keys(flatComposition));
   for (const group of REQUIRED_FIELD_GROUPS) {
-    const found = group.some((f) => flatKeys.has(`${parsed.treeId}/${f}`));
+    const found = group.some(
+      (f) => flatKeys.has(`${parsed.treeId}/${f}`) || (hasCtxKeys && satisfiedByCtx(f, flatKeys)),
+    );
     if (!found) {
       warnings.push({
         path: `${parsed.treeId}/${group[0]}`,

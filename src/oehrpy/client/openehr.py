@@ -130,6 +130,15 @@ class NotFoundError(OpenEHRError):
     pass
 
 
+class CompositionDeletedError(NotFoundError):
+    """The requested composition has been deleted (HTTP 204 on read).
+
+    Earlier versions stay readable through their own version UID.
+    """
+
+    pass
+
+
 class ValidationError(OpenEHRError):
     """Validation error from server."""
 
@@ -600,60 +609,75 @@ class OpenEHRClient:
             raise RuntimeError("Client not connected. Use 'async with' or call connect() first.")
         return self._client
 
+    @staticmethod
+    def _error_body(response: httpx.Response) -> dict[str, Any] | None:
+        """The JSON object of an error response, or None."""
+        try:
+            body = response.json()
+        except Exception:
+            return None
+        return body if isinstance(body, dict) else None
+
+    @staticmethod
+    def _error_detail(body: dict[str, Any] | None) -> str:
+        """Human-readable explanation from an error body.
+
+        Servers use ``message`` (ITS-REST, EHRBase) or ``userMessage`` and
+        ``developerMessage``; a ``code`` is prefixed when present.
+        """
+        if body is None:
+            return ""
+        texts = [body.get(key) for key in ("message", "userMessage", "developerMessage")]
+        detail = " ".join(dict.fromkeys(t for t in texts if isinstance(t, str) and t))
+        code = body.get("code")
+        if detail and isinstance(code, str) and code:
+            return f"{code}: {detail}"
+        return detail
+
     def _handle_response(self, response: httpx.Response) -> dict[str, Any]:
-        """Handle response and raise appropriate errors."""
-        if response.status_code == 401:
-            raise AuthenticationError(
-                "Authentication failed",
-                status_code=response.status_code,
-            )
-        if response.status_code == 403:
-            raise AuthorizationError(
-                "Forbidden: the credentials lack the role this operation requires",
-                status_code=response.status_code,
-            )
-        if response.status_code == 404:
-            raise NotFoundError(
-                "Resource not found",
-                status_code=response.status_code,
-            )
-        if response.status_code == 412:
-            raise PreconditionFailedError(
-                "Version conflict: the preceding version UID does not match the latest version",
-                status_code=response.status_code,
-            )
-        if response.status_code == 409:
-            try:
-                error_data = response.json()
-            except Exception:
-                error_data = {"message": response.text}
-            raise ValidationError(
-                error_data.get("message", "Conflict: resource cannot be modified"),
-                status_code=response.status_code,
-                response=error_data,
-            )
-        if response.status_code == 400 or response.status_code == 422:
-            try:
-                error_data = response.json()
-            except Exception:
-                error_data = {"message": response.text}
-            raise ValidationError(
-                error_data.get("message", "Validation error"),
-                status_code=response.status_code,
-                response=error_data,
-            )
-        if response.status_code >= 400:
-            try:
-                # Truncate response to avoid logging sensitive data (PII/PHI)
-                error_text = response.text[:200] if response.text else ""
-                suffix = "..." if len(response.text) > 200 else ""
-                error_body = f" - {error_text}{suffix}"
-            except Exception:
-                error_body = ""
-            raise OpenEHRError(
-                f"Request failed: {response.status_code}{error_body}",
-                status_code=response.status_code,
-            )
+        """Handle response and raise appropriate errors.
+
+        The server's explanation, if any, is part of the exception message, and
+        a JSON error body is kept on ``exception.response``.
+        """
+        status = response.status_code
+        if status >= 400:
+            body = self._error_body(response)
+            detail = self._error_detail(body)
+
+            error_class: type[OpenEHRError]
+            if status in (400, 409, 422):
+                if body is None:
+                    body = {"message": response.text}
+                    detail = response.text
+                default = (
+                    "Conflict: resource cannot be modified" if status == 409 else "Validation error"
+                )
+                raise ValidationError(detail or default, status_code=status, response=body)
+            if status == 401:
+                error_class, message = AuthenticationError, "Authentication failed"
+            elif status == 403:
+                error_class = AuthorizationError
+                message = "Forbidden: the credentials lack the role this operation requires"
+            elif status == 404:
+                error_class, message = NotFoundError, "Resource not found"
+            elif status == 412:
+                error_class = PreconditionFailedError
+                message = (
+                    "Version conflict: the preceding version UID does not match the latest version"
+                )
+            else:
+                error_class, message = OpenEHRError, f"Request failed: {status}"
+                if not detail:
+                    try:
+                        detail = response.text
+                    except Exception:
+                        detail = ""
+            if detail:
+                # Truncate to avoid logging sensitive data (PII/PHI)
+                suffix = "..." if len(detail) > 200 else ""
+                message = f"{message} - {detail[:200]}{suffix}"
+            raise error_class(message, status_code=status, response=body)
 
         if response.status_code == 204:
             return {}
@@ -752,6 +776,12 @@ class OpenEHRClient:
             if not data:
                 result.composition = None
         return result
+
+    def _composition_from_read(self, response: httpx.Response, ehr_id: str) -> CompositionResponse:
+        data = self._handle_response(response)
+        if response.status_code == 204:
+            raise CompositionDeletedError("Composition has been deleted", status_code=204)
+        return CompositionResponse.from_response(data, ehr_id)
 
     def _ehr_status_body(
         self, subject_id: str | None, subject_namespace: str | None
@@ -999,6 +1029,9 @@ class OpenEHRClient:
 
         Returns:
             CompositionResponse with composition data.
+
+        Raises:
+            CompositionDeletedError: If the composition has been deleted.
         """
         # The full UID is used as provided:
         # - versioned_object_uid (uuid::system) returns latest version
@@ -1011,8 +1044,7 @@ class OpenEHRClient:
             headers=headers or None,
         )
 
-        data = self._handle_response(response)
-        return CompositionResponse.from_response(data, ehr_id)
+        return self._composition_from_read(response, ehr_id)
 
     async def update_composition(
         self,
@@ -1067,14 +1099,25 @@ class OpenEHRClient:
 
         Args:
             ehr_id: The EHR ID.
-            composition_uid: The composition UID.
+            composition_uid: Full version UID of the latest version
+                (``uuid::system::version``), i.e. the ``preceding_version_uid``
+                of ITS-REST. ``CompositionResponse.uid`` has this form.
+
+        Raises:
+            ValueError: If ``composition_uid`` is not a full version UID.
+            NotFoundError: If there is no such composition version, or the
+                composition is already deleted (EHRBase).
+            ValidationError: If the server rejects the deletion, e.g. because
+                the version is not the latest one (HTTP 409).
         """
-        # Extract versioned object UID (uuid::system::version -> uuid::system)
-        uid_parts = composition_uid.split("::")
-        versioned_object_uid = "::".join(uid_parts[:2]) if len(uid_parts) >= 2 else composition_uid
+        if len(composition_uid.split("::")) != 3:
+            raise ValueError(
+                "delete_composition needs the full version UID of the latest version "
+                f"(uuid::system::version), got {composition_uid!r}"
+            )
 
         response = await self.client.delete(
-            f"/rest/openehr/v1/ehr/{ehr_id}/composition/{versioned_object_uid}",
+            f"/rest/openehr/v1/ehr/{ehr_id}/composition/{composition_uid}",
         )
         self._handle_response(response)
 
@@ -1097,6 +1140,9 @@ class OpenEHRClient:
 
         Returns:
             CompositionResponse with the composition at that time.
+
+        Raises:
+            CompositionDeletedError: If it was deleted at that time.
         """
         headers, format_params = self._composition_read_request(self._format_value(format))
         params: dict[str, str] = {"version_at_time": version_at_time, **format_params}
@@ -1107,8 +1153,7 @@ class OpenEHRClient:
             headers=headers or None,
         )
 
-        data = self._handle_response(response)
-        return CompositionResponse.from_response(data, ehr_id)
+        return self._composition_from_read(response, ehr_id)
 
     async def get_versioned_composition(
         self,

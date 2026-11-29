@@ -309,7 +309,7 @@ async with EHRBaseClient(
 | Admin API | ✅ | ✅ | ❌ not yet | ❌ |
 | Template upload/list | ✅ | ✅ | ❓ untested | ✅ |
 | Template delete | ✅ | ✅ | ⚠️ only via `EHRBaseClient(cdr_type=CDRType.BETTER)` | ✅ |
-| FLAT dialect (validator, converter, explorer, CLI) | ✅ `platform="ehrbase"` | no separate dialect | ✅ `platform="better"` (`/any_event:0/` and `template_id` prefix not yet enumerated) | — |
+| FLAT dialect (validator, converter, explorer, CLI) | ✅ `platform="ehrbase"` | no separate dialect | ✅ `platform="better"` | — |
 | Integration tests in CI | ✅ | ✅ (non-blocking) | ❌ | ❌ |
 
 Where the CDRs deviate (FLAT media type, template header, status endpoint,

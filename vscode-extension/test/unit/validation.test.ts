@@ -247,6 +247,70 @@ assert(inspectUnknown === undefined, "unknown path returns undefined");
 
 // --- Summary ---
 
+// ── RM attributes, partial indexing and ctx/ shorthand ──────────────────────
+
+const vitals = parseWebTemplate({
+  tree: {
+    id: "vitals",
+    rmType: "COMPOSITION",
+    children: [
+      {
+        id: "follow-up",
+        rmType: "OBSERVATION",
+        max: -1,
+        localizedNames: { en: "Follow-up" },
+        children: [
+          { id: "time", rmType: "DV_DATE_TIME", children: [] },
+          { id: "temperature", rmType: "DV_QUANTITY", children: [] },
+        ],
+      },
+    ],
+  },
+});
+
+const accepted = validateComposition(
+  {
+    "ctx/language": "en",
+    "ctx/territory": "CH",
+    "ctx/composer_name": "x",
+    "ctx/category": "433",
+    "vitals/follow-up:1/time": "x",
+    "vitals/follow-up/time|magnitude_status": "~",
+    "vitals/follow-up:0/_provider|name": "x",
+    "vitals/follow-up/time|raw": "{}",
+  },
+  vitals,
+  "better",
+);
+assertEqual(accepted.errors.length, 0, "documented paths are accepted");
+assertEqual(accepted.warnings.length, 0, "ctx/ shorthand satisfies required fields");
+assertEqual(vitals.nodes.get("vitals/follow-up")?.originalName, null, "hyphen is no rename");
+
+const rejected = validateComposition(
+  { "vitals/follow-up/_invented": "x", "vitals/follow-up/time:1": "x" },
+  vitals,
+  "better",
+);
+assertEqual(rejected.errors.length, 2, "unknown attribute and bad index are rejected");
+
+const badSuffix = validateComposition(
+  { "vitals/follow-up/temperature|magnitude:1": "x", "vitals/follow-up/time|raw|bogus": "x" },
+  vitals,
+  "better",
+);
+assertEqual(badSuffix.errors.length, 2, "suffix index and extra delimiter are rejected");
+
+const badIndex = validateComposition(
+  {
+    "vitals/follow-up/ti:1me": "x",
+    "vitals/follow-up/time:0|raw": "x",
+    "vitals/follow-up/time:0|magnitude_status": "~",
+  },
+  vitals,
+  "better",
+);
+assertEqual(badIndex.errors.length, 3, "embedded and non-repeatable indices are rejected");
+
 console.log(`\n--- Results: ${passed} passed, ${failed} failed ---\n`);
 
 if (failed > 0) {

@@ -1,5 +1,7 @@
 """Tests for FLAT format serialization."""
 
+import pytest
+
 from oehrpy.serialization.flat import (
     FlatBuilder,
     FlatContext,
@@ -39,10 +41,7 @@ class TestFlatContext:
         ctx = FlatContext()
         flat = ctx.to_flat()  # Uses default "ctx" prefix
 
-        assert flat["ctx/language|code"] == "en"
-        assert flat["ctx/language|terminology"] == "ISO_639-1"
-        assert flat["ctx/territory|code"] == "US"
-        assert flat["ctx/territory|terminology"] == "ISO_3166-1"
+        assert flat == {"ctx/language": "en", "ctx/territory": "US"}
 
     def test_custom_context(self) -> None:
         """Test custom context values."""
@@ -53,9 +52,38 @@ class TestFlatContext:
         )
         flat = ctx.to_flat()
 
-        assert flat["ctx/language|code"] == "de"
-        assert flat["ctx/territory|code"] == "DE"
-        assert flat["ctx/composer|name"] == "Dr. Mueller"
+        assert flat["ctx/language"] == "de"
+        assert flat["ctx/territory"] == "DE"
+        assert flat["ctx/composer_name"] == "Dr. Mueller"
+
+    def test_ctx_round_trip(self) -> None:
+        """Every ctx/ key written by to_flat is read back by from_flat."""
+        original = FlatContext(
+            language="de",
+            territory="CH",
+            composer_name="Dr. Mueller",
+            composer_id="42",
+            id_scheme="scheme",
+            id_namespace="namespace",
+            health_care_facility_name="Clinic",
+            health_care_facility_id="c1",
+            time="2025-01-01T10:00:00Z",
+            end_time="2025-01-01T11:00:00Z",
+            history_origin="2025-01-01T10:00:00Z",
+            participation_name="Nurse",
+            participation_function="requester",
+            participation_mode="216",
+            participation_id="n1",
+        )
+
+        assert FlatContext.from_flat(original.to_flat()) == original
+
+    def test_composition_prefix_keys(self) -> None:
+        """Under a composition ID, attribute paths are used, not ctx/ shorthand."""
+        flat = FlatContext(composer_name="Dr. Mueller").to_flat(prefix="vitals")
+
+        assert flat["vitals/language|code"] == "en"
+        assert flat["vitals/composer|name"] == "Dr. Mueller"
 
     def test_from_flat(self) -> None:
         """Test creating context from flat data."""
@@ -72,6 +100,21 @@ class TestFlatContext:
         assert ctx.composer_name == "Dr. Dupont"
 
 
+class TestSetProportion:
+    @pytest.mark.parametrize(("denominator", "expected"), [(100.0, 2), (1, 1), (4, 0)])
+    def test_type_follows_denominator(self, denominator: float, expected: int) -> None:
+        builder = FlatBuilder()
+        builder.set_proportion("a/b", numerator=1, denominator=denominator)
+
+        assert builder.build()["a/b|type"] == expected
+
+    def test_explicit_type_wins(self) -> None:
+        builder = FlatBuilder()
+        builder.set_proportion("a/b", numerator=1, denominator=4, proportion_type=3)
+
+        assert builder.build()["a/b|type"] == 3
+
+
 class TestFlatBuilder:
     """Tests for FlatBuilder."""
 
@@ -83,7 +126,7 @@ class TestFlatBuilder:
 
         result = builder.build()
 
-        assert result["ctx/language|code"] == "en"
+        assert result["ctx/language"] == "en"
         assert result["test/path"] == "value"
 
     def test_set_quantity(self) -> None:

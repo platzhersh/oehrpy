@@ -6,13 +6,16 @@ from typing import Any
 
 import pytest
 
+from oehrpy.serialization import FlatBuilder
 from oehrpy.validation import (
     FlatValidator,
     enumerate_valid_paths,
     parse_web_template,
 )
+from oehrpy.validation.path_checker import validate_composition
 from oehrpy.validation.platforms import get_dialect
 from oehrpy.validation.suggestions import suggest_path, suggest_segment
+from oehrpy.validation.web_template import _slugify
 
 # ─── Fixtures ───────────────────────────────────────────────────────
 
@@ -709,3 +712,130 @@ class TestFlatStyle:
         v = FlatValidator.from_web_template(wt, platform="better")
         assert f"{base}:0/event:0/weight|magnitude" in v.valid_paths
         assert v.validate({f"{base}:1/event:2/weight|magnitude": 1}).errors == []
+
+
+# ─── RM attributes, status suffixes and generated ctx/ keys ───────────
+
+
+def _make_vitals_web_template() -> dict:
+    def node(node_id: str, rm_type: str, max_: int = 1, children: list | None = None) -> dict:
+        return {"id": node_id, "rmType": rm_type, "max": max_, "children": children or []}
+
+    leaves = [
+        node("temperature", "DV_QUANTITY"),
+        node("time", "DV_DATE_TIME"),
+    ]
+    event = node("any_event", "EVENT", -1, leaves)
+    observation = node("body_temperature", "OBSERVATION", -1, [event])
+    return {"templateId": "Vital Signs", "tree": node("vitals", "COMPOSITION", 1, [observation])}
+
+
+_EVENT = "vitals/body_temperature:0/any_event:0"
+
+
+class TestRmAttributesAndModifiers:
+    @pytest.mark.parametrize(
+        "path",
+        [
+            f"{_EVENT}/temperature|magnitude_status",
+            f"{_EVENT}/temperature|raw",
+            f"{_EVENT}/time|normal_status",
+            f"{_EVENT}/temperature/_null_flavour|code",
+            f"{_EVENT}/temperature/_normal_range/lower|magnitude",
+            "vitals/body_temperature:0/_provider|name",
+            "vitals/body_temperature:1/any_event:2/_uid",
+            "vitals/_uid",
+            "vitals/_link:0|target",
+            "ctx/category",
+            "ctx/healthcare_facility|name",
+            "ctx/participation_identifiers:0|id:1",
+        ],
+    )
+    def test_accepted(self, path: str) -> None:
+        parsed = parse_web_template(_make_vitals_web_template())
+        result = validate_composition({path: "x"}, parsed, platform="better")
+
+        assert result.errors == []
+        assert not [w for w in result.warnings if w.path == path]
+
+    @pytest.mark.parametrize(
+        "path",
+        [
+            "vitals/nonsense/_uid",
+            f"{_EVENT}/temperature/_invented|code",
+            f"{_EVENT}/temperature:1/_null_flavour|code",
+            f"{_EVENT}/temperature|invented",
+            f"{_EVENT}/time|magnitude",
+            f"{_EVENT}/nonsense|raw",
+            f"{_EVENT}/temperature|magnitude:1",
+            f"{_EVENT}/temperature|raw|bogus",
+            "vitals/body_temperature/any_event/ti:1me",
+            f"{_EVENT}/temperature:0|raw",
+            f"{_EVENT}/time:0|normal_status",
+        ],
+    )
+    def test_rejected(self, path: str) -> None:
+        parsed = parse_web_template(_make_vitals_web_template())
+        result = validate_composition({path: "x"}, parsed, platform="better")
+
+        assert [e.path for e in result.errors] == [path]
+
+    @pytest.mark.parametrize(
+        "path",
+        [
+            "vitals/body_temperature/any_event:0/time",
+            "vitals/body_temperature:1/any_event/temperature|magnitude",
+            "vitals/body_temperature/any_event:1/temperature/_null_flavour|code",
+        ],
+    )
+    def test_indexed_style_accepts_partial_indexing(self, path: str) -> None:
+        parsed = parse_web_template(_make_vitals_web_template())
+
+        assert validate_composition({path: "x"}, parsed, platform="better").errors == []
+
+    def test_unindexed_style_rm_attribute_with_repeat_index(self) -> None:
+        parsed = parse_web_template(_make_vitals_web_template())
+        path = "vitals/body_temperature:1/_uid"
+
+        assert validate_composition({path: "x"}, parsed).errors == []
+
+    def test_generated_ctx_keys_pass_without_warnings(self) -> None:
+        parsed = parse_web_template(_make_vitals_web_template())
+        builder = FlatBuilder()
+        builder.context(composer_name="Dr. Smith")
+
+        result = validate_composition(builder.build(), parsed)
+
+        assert result.errors == []
+        assert result.warnings == []
+
+    def test_ctx_without_composer_still_warns_about_composer(self) -> None:
+        parsed = parse_web_template(_make_vitals_web_template())
+        result = validate_composition({"ctx/language": "en", "ctx/territory": "CH"}, parsed)
+
+        assert [w.path for w in result.warnings] == ["vitals/composer|name"]
+
+
+class TestNodeIdRules:
+    @pytest.mark.parametrize(
+        ("name", "expected"),
+        [
+            ("Vital Signs", "vital_signs"),
+            ("Problem/diagnosis", "problem_diagnosis"),
+            ("Tests (1, 2, 3)", "tests_1_2_3"),
+            ("1st visit", "a1st_visit"),
+            ("Follow-up", "follow-up"),
+            ("Körpergewicht", "körpergewicht"),
+            ("()", "id"),
+        ],
+    )
+    def test_slugify(self, name: str, expected: str) -> None:
+        assert _slugify(name) == expected
+
+    @pytest.mark.parametrize("node_id", ["follow-up", "follow-up2", "follow-up_2"])
+    def test_unrenamed_node_is_not_flagged(self, node_id: str) -> None:
+        web_template = {
+            "tree": {"id": node_id, "rmType": "COMPOSITION", "localizedNames": {"en": "Follow-up"}}
+        }
+
+        assert parse_web_template(web_template).nodes[node_id].original_name is None

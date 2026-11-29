@@ -15,6 +15,7 @@ from .ferroehr import FerroEHRClient, FerroEHRConfig
 from .openehr import (
     AuthenticationError,
     AuthorizationError,
+    CompositionDeletedError,
     CompositionFormat,
     CompositionResponse,
     CompositionVersionResponse,
@@ -75,6 +76,7 @@ __all__ = [
     "AuthenticationError",
     "AuthorizationError",
     "InsecureTransportWarning",
+    "CompositionDeletedError",
     "NotFoundError",
     "PreconditionFailedError",
     "UnsupportedOperationError",

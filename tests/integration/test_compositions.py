@@ -2,7 +2,13 @@
 
 import pytest
 
-from oehrpy.client import CompositionFormat, EHRBaseClient, NotFoundError, ValidationError
+from oehrpy.client import (
+    CompositionDeletedError,
+    CompositionFormat,
+    EHRBaseClient,
+    NotFoundError,
+    ValidationError,
+)
 from oehrpy.templates import VitalSignsBuilder
 
 
@@ -168,7 +174,6 @@ class TestCompositionOperations:
         assert updated.uid != created.uid  # New version
         assert updated.uid.startswith(created.uid.split("::")[0])  # Same base UID
 
-    @pytest.mark.skip(reason="EHRBase 2.0 does not support composition deletion (returns 501)")
     async def test_delete_composition(
         self,
         ehrbase_client: EHRBaseClient,
@@ -194,12 +199,12 @@ class TestCompositionOperations:
             composition_uid=created.uid,
         )
 
-        # Verify it's deleted by trying to retrieve it
-        # Note: EHRBase might return 404 or a deleted marker depending on version
-        with pytest.raises((NotFoundError, Exception)):
+        # Reading the latest version of a deleted composition raises
+        with pytest.raises(CompositionDeletedError):
             await ehrbase_client.get_composition(
                 ehr_id=test_ehr,
-                composition_uid=created.uid,
+                composition_uid=created.uid.split("::")[0],
+                format=CompositionFormat.FLAT,
             )
 
     async def test_get_nonexistent_composition(

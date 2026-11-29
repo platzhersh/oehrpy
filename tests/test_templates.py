@@ -82,6 +82,7 @@ class TestVitalSignsBuilder:
         assert f"{spo2_prefix}/spo2|numerator" in result
         assert result[f"{spo2_prefix}/spo2|numerator"] == 98
         assert result[f"{spo2_prefix}/spo2|denominator"] == 100.0
+        assert result[f"{spo2_prefix}/spo2|type"] == 2
 
     def test_add_all_vitals(self) -> None:
         """Test adding all vitals at once."""

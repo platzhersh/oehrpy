@@ -53,8 +53,9 @@ result = validator.validate(flat_data)</code></pre>
   <p>Pass <code>platform="ehrbase"</code> or <code>platform="better"</code> to match your CDR's FLAT format dialect:</p>
   <ul>
     <li><strong>EHRBase 2.x</strong> &mdash; no <code>:0</code> indexing on single-occurrence items, no <code>/any_event/</code> nodes, <code>tree.id</code> prefix</li>
-    <li><strong>Better</strong> &mdash; may include <code>:0</code> indexing on tree-based nodes (the validator and tests verify that some leaf paths carry <code>:0</code>); <code>/any_event:0/</code> and <code>template_id</code> prefix support are defined in the dialect configuration but not yet implemented in the path enumerator</li>
+    <li><strong>Better</strong> &mdash; <code>:N</code> indices on repeatable nodes are accepted and optional, also on only some segments of a path; <code>tree.id</code> prefix. A segment such as <code>any_event</code> is valid when the Web Template contains it</li>
   </ul>
+  <p>On both platforms the validator also accepts <code>ctx/</code> shorthand keys, <code>|raw</code>, and optional Reference Model attributes such as <code>_null_flavour</code>, <code>_normal_range</code>, <code>_provider</code> or <code>_uid</code> on any template node. It checks that the node exists, not the content below the underscore segment.</p>
 
   <h3>Validation Result</h3>
   <pre><code><span class="comment"># The result contains all details</span>

@@ -34,7 +34,7 @@ import DocsLayout from "../../layouts/DocsLayout.astro";
       <tr><td>Admin API</td><td>Yes</td><td>Yes</td><td>Not yet</td><td>No</td></tr>
       <tr><td>Template upload and listing</td><td>Yes</td><td>Yes</td><td>Untested</td><td>Yes</td></tr>
       <tr><td>Template delete</td><td>Yes</td><td>Yes</td><td>Partial: only via <code>EHRBaseClient(cdr_type=CDRType.BETTER)</code> (retire by default, <code>permanent=True</code> to delete)</td><td>Yes</td></tr>
-      <tr><td>FLAT dialect (validator, converter, explorer, CLI)</td><td>Supported (<code>platform="ehrbase"</code>)</td><td>No separate dialect</td><td>Supported (<code>platform="better"</code>); <code>/any_event:0/</code> and <code>template_id</code> prefix not yet enumerated</td><td>&mdash;</td></tr>
+      <tr><td>FLAT dialect (validator, converter, explorer, CLI)</td><td>Supported (<code>platform="ehrbase"</code>)</td><td>No separate dialect</td><td>Supported (<code>platform="better"</code>)</td><td>&mdash;</td></tr>
       <tr><td>EHRBase &harr; Better FLAT migration</td><td colspan="3">Supported in the <a href="/validator.html">browser validator</a></td><td>&mdash;</td></tr>
       <tr><td>Integration tests in CI</td><td>Yes</td><td>Yes (non-blocking)</td><td>No</td><td>No</td></tr>
     </tbody>
