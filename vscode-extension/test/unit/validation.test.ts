@@ -259,7 +259,10 @@ const vitals = parseWebTemplate({
         rmType: "OBSERVATION",
         max: -1,
         localizedNames: { en: "Follow-up" },
-        children: [{ id: "time", rmType: "DV_DATE_TIME", children: [] }],
+        children: [
+          { id: "time", rmType: "DV_DATE_TIME", children: [] },
+          { id: "temperature", rmType: "DV_QUANTITY", children: [] },
+        ],
       },
     ],
   },
@@ -289,6 +292,13 @@ const rejected = validateComposition(
   "better",
 );
 assertEqual(rejected.errors.length, 2, "unknown attribute and bad index are rejected");
+
+const badSuffix = validateComposition(
+  { "vitals/follow-up/temperature|magnitude:1": "x", "vitals/follow-up/time|raw|bogus": "x" },
+  vitals,
+  "better",
+);
+assertEqual(badSuffix.errors.length, 2, "suffix index and extra delimiter are rejected");
 
 console.log(`\n--- Results: ${passed} passed, ${failed} failed ---\n`);
 

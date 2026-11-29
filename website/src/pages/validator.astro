@@ -224,7 +224,7 @@ authoritative FLAT paths come from the Web Template (ADR-0005).' spellcheck="fal
     <h3>Where do I get the Web Template?</h3>
     <p>From your CDR. In EHRBase, call <code>GET /rest/openehr/v1/definition/template/adl1.4/&#123;template_id&#125;</code> with <code>Accept: application/openehr.wt+json</code>. The Web Template, not the OPT, is the authoritative source for FLAT paths.</p>
     <h3>What is the difference between EHRBase and Better FLAT?</h3>
-    <p>Both flatten a composition into <code>path|attribute</code> keys that start with the Web Template&#39;s root id (<code>tree.id</code>, not the template ID). They differ mainly in indexing: for Better, <code>:N</code> indices on repeatable nodes are accepted and optional, while the EHRBase 2.x rules expect single items without <code>:0</code>. Whether a segment such as <code>any_event</code> exists depends on the template, so check it against your CDR&#39;s Web Template. Pick the platform your CDR runs so the validator applies the right rules.</p>
+    <p>Both flatten a composition into <code>path|attribute</code> keys. Composition paths start with the Web Template&#39;s root id (<code>tree.id</code>, not the template ID), while context shorthand keys such as <code>ctx/time</code> use the <code>ctx/</code> prefix. They differ mainly in indexing: for Better, <code>:N</code> indices on repeatable nodes are accepted and optional, while the EHRBase 2.x rules expect single items without <code>:0</code>. Whether a segment such as <code>any_event</code> exists depends on the template, so check it against your CDR&#39;s Web Template. Pick the platform your CDR runs so the validator applies the right rules.</p>
     <h3>Can I run the same checks in Python?</h3>
     <p>Yes. <code>pip install oehrpy</code>, then use <code>FlatValidator.from_web_template(...)</code> or <code>OPTValidator()</code>. See the <a href="/docs/validation.html">validation guide</a>.</p>
     <h3>Is my data uploaded anywhere?</h3>
@@ -694,6 +694,7 @@ function parseWebTemplate(wtJson) {
       name: node.name || nodeId,
       rmType: rmType,
       aqlPath: node.aqlPath || '',
+      repeatable: node.max === -1 || node.max > 1,
       originalName: null
     };
 
@@ -802,6 +803,15 @@ function findSuggestion(invalidPath, validPaths) {
   return null;
 }
 
+// Whether the path's nodes exist and every :N is on a repeatable one
+function indicesFit(nodePath, paths) {
+  var segments = nodePath.split('/');
+  return segments.every(function(segment, i) {
+    var node = paths.get(segments.slice(0, i + 1).join('/').replace(/:\d+/g, ''));
+    return !!node && (!/:\d+$/.test(segment) || node.repeatable);
+  });
+}
+
 function validateFlatJS(flatObj, parsedTemplate, platform) {
   var errors = [];
   var warnings = [];
@@ -818,6 +828,14 @@ function validateFlatJS(flatObj, parsedTemplate, platform) {
     checkedCount++;
     if (!key.includes('/')) continue;
     if (validPathSet.has(key)) continue;
+
+    // Indices are optional for Better and may be any :N on repeatable nodes
+    if (platform === 'better') {
+      var pipe = key.indexOf('|');
+      var nodePart = pipe < 0 ? key : key.slice(0, pipe);
+      var suffixPart = pipe < 0 ? '' : key.slice(pipe);
+      if (validPathSet.has(nodePart.replace(/:\d+/g, '') + suffixPart) && indicesFit(nodePart, paths)) continue;
+    }
 
     var suggestion = findSuggestion(key, validPaths);
     var errorMsg = 'Path not found in Web Template.';

@@ -386,6 +386,14 @@ export function enumerateValidPaths(
 
 // ── Individual diagnosis checks (mirror path_checker.py) ─────────────────────
 
+/** Strip :N from the node part only; the |suffix is left unchanged. */
+function stripNodeIndices(path: string): string {
+  const pipe = path.indexOf("|");
+  return pipe < 0
+    ? stripIndices(path)
+    : stripIndices(path.slice(0, pipe)) + path.slice(pipe);
+}
+
 function isValidCtxPath(path: string): boolean {
   return CTX_ALLOWED_BASES.has(stripIndices(path.split("|")[0]));
 }
@@ -421,7 +429,9 @@ function isModifierPath(
   platform: Platform,
   validPathSet: Set<string>,
 ): boolean {
-  const [base, suffix] = path.split("|");
+  // Everything after the first "|" is the suffix, so extra delimiters fail
+  const [base, ...rest] = path.split("|");
+  const suffix = rest.join("|");
   const known =
     validPathSet.has(base) ||
     (platform === "better" &&
@@ -625,7 +635,7 @@ export function validateComposition(
     // Indices are optional for Better and may be any :N on repeatable nodes
     if (
       platform === "better" &&
-      validPathSet.has(stripIndices(path)) &&
+      validPathSet.has(stripNodeIndices(path)) &&
       indicesFit(path.split("|")[0], parsed)
     ) {
       continue;

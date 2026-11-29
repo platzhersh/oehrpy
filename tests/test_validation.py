@@ -767,6 +767,8 @@ class TestRmAttributesAndModifiers:
             f"{_EVENT}/temperature|invented",
             f"{_EVENT}/time|magnitude",
             f"{_EVENT}/nonsense|raw",
+            f"{_EVENT}/temperature|magnitude:1",
+            f"{_EVENT}/temperature|raw|bogus",
         ],
     )
     def test_rejected(self, path: str) -> None:

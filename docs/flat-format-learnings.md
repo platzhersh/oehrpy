@@ -226,19 +226,17 @@ always returns a full example. It also only accepts its own media types
 ```
 **Error:** "Could not consume Parts"
 
-### ❌ Using ctx/ for Context
+### ❌ Attribute-Style Keys Under ctx/
 ```json
 {
-  "ctx/language": "en",
-  "ctx/territory": "US"
+  "ctx/language|code": "en",
+  "ctx/composer|name": "Dr. Smith"
 }
 ```
-**Error:** Incomplete composition, missing required fields
+**Error:** `Composition missing mandatory attribute: composer`
 
-This applies to attribute-style keys under `ctx/` (`ctx/language|code`,
-`ctx/composer|name`), which EHRBase 2.26.0 rejects with `Composition missing
-mandatory attribute: composer`. The shorthand keys (`ctx/language`,
-`ctx/territory`, `ctx/composer_name`) are accepted (checked against 2.26.0).
+The shorthand keys (`ctx/language`, `ctx/territory`, `ctx/composer_name`) are
+accepted (checked against EHRBase 2.26.0).
 
 ### ✅ Correct Format
 ```json

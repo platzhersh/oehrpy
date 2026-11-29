@@ -147,6 +147,12 @@ def _strip_indices(path: str) -> str:
     return re.sub(r":\d+", "", path)
 
 
+def _strip_node_indices(path: str) -> str:
+    """Strip :N from the node part only; the |suffix is left unchanged."""
+    base, pipe, suffix = path.partition("|")
+    return _strip_indices(base) + pipe + suffix
+
+
 def _check_index_issues(
     path: str,
     flat_style: FlatStyle,
@@ -370,7 +376,7 @@ def validate_composition(
         # nodes
         if (
             style == "indexed"
-            and _strip_indices(path) in valid_path_set
+            and _strip_node_indices(path) in valid_path_set
             and _indices_fit(path.split("|")[0], parsed)
         ):
             continue
