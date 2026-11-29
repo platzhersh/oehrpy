@@ -4,6 +4,7 @@ import SiteHeader from "../components/SiteHeader.astro";
 import ToolTitle from "../components/ToolTitle.astro";
 import ToolAbout from "../components/ToolAbout.astro";
 import { toolJsonLd } from "../utils/structured-data";
+import "../styles/code-editor.css";
 import "../styles/pages/validator.css";
 ---
 <Layout
@@ -149,7 +150,7 @@ authoritative FLAT paths come from the Web Template (ADR-0005).' spellcheck="fal
         <span class="panel-count" id="migration-output-count"></span>
         <button class="clear-btn" onclick="copyMigrationOutput()">copy</button>
       </div>
-      <textarea id="migration-output" readonly placeholder="Converted output will appear here..." spellcheck="false" style="opacity: 0.8; cursor: default;"></textarea>
+      <textarea id="migration-output" readonly placeholder="Converted output will appear here..." spellcheck="false"></textarea>
     </div>
 
     <!-- Results spans both columns -->
@@ -241,6 +242,14 @@ authoritative FLAT paths come from the Web Template (ADR-0005).' spellcheck="fal
 <!-- Toast -->
 <div class="toast" id="toast"></div>
 
+<script is:inline src="/code-editor.js"></script>
+<script is:inline>
+CodeEditor.attach(document.getElementById('wt-input'), 'json');
+CodeEditor.attach(document.getElementById('flat-input'), 'json');
+CodeEditor.attach(document.getElementById('opt-input'), 'xml');
+CodeEditor.attach(document.getElementById('migration-source'), 'json');
+CodeEditor.attach(document.getElementById('migration-output'), 'json');
+</script>
 <script is:inline>
 // ============================================================
 // === STATE ===
