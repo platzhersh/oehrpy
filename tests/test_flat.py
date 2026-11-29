@@ -1,5 +1,7 @@
 """Tests for FLAT format serialization."""
 
+import pytest
+
 from oehrpy.serialization.flat import (
     FlatBuilder,
     FlatContext,
@@ -96,6 +98,21 @@ class TestFlatContext:
         assert ctx.language == "fr"
         assert ctx.territory == "FR"
         assert ctx.composer_name == "Dr. Dupont"
+
+
+class TestSetProportion:
+    @pytest.mark.parametrize(("denominator", "expected"), [(100.0, 2), (1, 1), (4, 0)])
+    def test_type_follows_denominator(self, denominator: float, expected: int) -> None:
+        builder = FlatBuilder()
+        builder.set_proportion("a/b", numerator=1, denominator=denominator)
+
+        assert builder.build()["a/b|type"] == expected
+
+    def test_explicit_type_wins(self) -> None:
+        builder = FlatBuilder()
+        builder.set_proportion("a/b", numerator=1, denominator=4, proportion_type=3)
+
+        assert builder.build()["a/b|type"] == 3
 
 
 class TestFlatBuilder:

@@ -356,10 +356,24 @@ class FlatBuilder:
         self._data[f"{path}|terminology"] = terminology
         return self
 
-    def set_proportion(self, path: str, numerator: float, denominator: float) -> FlatBuilder:
-        """Set a DV_PROPORTION at the given path."""
+    def set_proportion(
+        self,
+        path: str,
+        numerator: float,
+        denominator: float,
+        proportion_type: int | None = None,
+    ) -> FlatBuilder:
+        """Set a DV_PROPORTION at the given path.
+
+        ``proportion_type`` is the mandatory ``DV_PROPORTION.type``: 0 ratio,
+        1 unitary, 2 percent, 3 fraction, 4 integer fraction. If omitted it is
+        2 for a denominator of 100, 1 for a denominator of 1, otherwise 0.
+        """
+        if proportion_type is None:
+            proportion_type = 2 if denominator == 100 else 1 if denominator == 1 else 0
         self._data[f"{path}|numerator"] = numerator
         self._data[f"{path}|denominator"] = denominator
+        self._data[f"{path}|type"] = proportion_type
         return self
 
     def set_text(self, path: str, value: str) -> FlatBuilder:
