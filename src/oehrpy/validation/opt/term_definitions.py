@@ -90,3 +90,53 @@ def has_nested_term_definitions(root: Element) -> bool:
         _local(el.tag) == "term_definitions" and not el.get("code") and el.get("language")
         for el in root.iter()
     )
+
+
+def _own_terms(element: Element, language: str) -> dict[str, str] | None:
+    """Standard-form terms declared directly on an archetype root, or None if not a root."""
+    if not any(_local(child.tag) == "archetype_id" for child in element):
+        return None
+    terms: dict[str, str] = {}
+    for child in element:
+        if _local(child.tag) != "term_definitions":
+            continue
+        code = child.get("code")
+        if code and child.get("language") in (None, language):
+            terms[code] = _term_text(child) or ""
+    return terms
+
+
+def build_term_scopes(
+    root: Element, definition: Element, language: str = "en"
+) -> dict[Element, dict[str, str]]:
+    """Map every element under ``definition`` to the term definitions in scope there.
+
+    at-codes are local to an archetype: ``at0000`` of the composition and ``at0000`` of an
+    embedded CLUSTER are different nodes with different names. In standard OPT 1.4 each archetype
+    root (``definition`` and every ``C_ARCHETYPE_ROOT``) carries its own ``term_definitions``, so an
+    element resolves codes against its nearest archetype-root ancestor. Nested-form terms carry no
+    archetype scope and apply everywhere, underneath the archetype's own terms.
+    """
+    nested: dict[str, str] = {}
+    for el in root.iter():
+        if (
+            _local(el.tag) == "term_definitions"
+            and not el.get("code")
+            and el.get("language") == language
+        ):
+            for item in el:
+                if _local(item.tag) == "items" and item.get("code"):
+                    nested[item.get("code", "")] = _term_text(item) or ""
+
+    scopes: dict[Element, dict[str, str]] = {}
+    # Iterative walk: OPTs can be deeply nested.
+    stack: list[tuple[Element, dict[str, str]]] = [(definition, nested)]
+    while stack:
+        element, inherited = stack.pop()
+        own = _own_terms(element, language)
+        scope = inherited if own is None else {**nested, **own}
+        scopes[element] = scope
+        for child in element:
+            if isinstance(child.tag, str):
+                stack.append((child, scope))
+    return scopes

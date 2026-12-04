@@ -15,7 +15,7 @@ from .issue_codes import (
     FLAT_PATH_COLLISION,
     RENAMED_NODE_DETECTED,
 )
-from .term_definitions import collect_term_definitions
+from .term_definitions import build_term_scopes
 
 IssueData = dict[str, str | None]
 
@@ -86,11 +86,6 @@ def _find_text(element: Element, path: str, ns: dict[str, str]) -> str | None:
     return None
 
 
-def _collect_term_definitions(root: Element, language: str) -> dict[str, str]:
-    """Term texts by at-code for ``language`` (terms without text are left out)."""
-    return {code: text for code, text in collect_term_definitions(root, language).items() if text}
-
-
 def analyze_concept_path(root: Element, ns: dict[str, str]) -> list[IssueData]:
     """Analyze how the template concept maps to a FLAT path prefix."""
     issues: list[IssueData] = []
@@ -129,7 +124,10 @@ def detect_renamed_nodes(
     """
     issues: list[IssueData] = []
 
-    term_defs = _collect_term_definitions(root, language)
+    definition = _find_child(root, "definition")
+    if definition is None:
+        return issues
+    scopes = build_term_scopes(root, definition, language)
 
     def _check_node(element: Element, current_archetype: str | None) -> None:
         # Check for archetype_id (new scope)
@@ -152,7 +150,7 @@ def detect_renamed_nodes(
             if val_el is not None and val_el.text and val_el.text.strip():
                 override_name = val_el.text.strip()
                 # Check against ontology name
-                ontology_name = term_defs.get(node_id, "")
+                ontology_name = scopes.get(element, {}).get(node_id, "")
                 if ontology_name and override_name != ontology_name:
                     override_segment = _to_flat_segment(override_name)
                     ontology_segment = _to_flat_segment(ontology_name)
@@ -173,9 +171,7 @@ def detect_renamed_nodes(
         for child in element:
             _check_node(child, current_archetype)
 
-    definition = _find_child(root, "definition")
-    if definition is not None:
-        _check_node(definition, None)
+    _check_node(definition, None)
 
     return issues
 
@@ -188,7 +184,10 @@ def detect_flat_path_collisions(
     """Detect cases where two sibling nodes produce the same FLAT path segment."""
     issues: list[IssueData] = []
 
-    term_defs = _collect_term_definitions(root, language)
+    definition = _find_child(root, "definition")
+    if definition is None:
+        return issues
+    scopes = build_term_scopes(root, definition, language)
 
     def _local(tag: object) -> str:
         if not isinstance(tag, str):
@@ -211,12 +210,9 @@ def detect_flat_path_collisions(
             if val_el is not None and val_el.text:
                 name = val_el.text.strip()
         if not name:
-            name = term_defs.get(node_id, node_id)
+            # Each archetype root resolves its at-codes in its own term definitions.
+            name = scopes.get(node, {}).get(node_id) or node_id
         return _to_flat_segment(name), node_id
-
-    definition = _find_child(root, "definition")
-    if definition is None:
-        return issues
 
     # Single linear pass: siblings are the <children> of one <attributes>
     # element. (A recursive walk that re-descended into structural nodes

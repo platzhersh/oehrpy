@@ -1113,3 +1113,63 @@ class TestFlattenedTerminologyBindings:
     def test_binding_without_node_or_term_is_still_an_orphan(self) -> None:
         result = OPTValidator().validate_string(_flattened_opt("at0013", with_term=False))
         assert any(i.code == issue_codes.ORPHAN_TERMINOLOGY_BINDING for i in result.issues)
+
+
+def _two_archetype_opt() -> str:
+    """Standard OPT 1.4: a COMPOSITION root embedding a CLUSTER archetype root.
+
+    Both CLUSTER roots use node_id at0000, with a different name in each archetype.
+    """
+    return """\
+<?xml version="1.0" encoding="UTF-8"?>
+<template xmlns="http://schemas.openehr.org/v1"
+          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <language>
+    <terminology_id><value>ISO_639-1</value></terminology_id>
+    <code_string>en</code_string>
+  </language>
+  <description><lifecycle_state>published</lifecycle_state></description>
+  <template_id><value>Scoped.v1</value></template_id>
+  <concept>Scoped.v1</concept>
+  <definition>
+    <rm_type_name>COMPOSITION</rm_type_name>
+    <occurrences><lower>1</lower><upper>1</upper></occurrences>
+    <node_id>at0000</node_id>
+    <attributes xsi:type="C_MULTIPLE_ATTRIBUTE">
+      <rm_attribute_name>content</rm_attribute_name>
+      <children xsi:type="C_ARCHETYPE_ROOT">
+        <rm_type_name>CLUSTER</rm_type_name>
+        <occurrences><lower>0</lower><upper>1</upper></occurrences>
+        <node_id>at0000</node_id>
+        <archetype_id><value>openEHR-EHR-CLUSTER.first.v1</value></archetype_id>
+        <term_definitions code="at0000"><items id="text">First</items></term_definitions>
+      </children>
+      <children xsi:type="C_ARCHETYPE_ROOT">
+        <rm_type_name>CLUSTER</rm_type_name>
+        <occurrences><lower>0</lower><upper>1</upper></occurrences>
+        <node_id>at0000</node_id>
+        <archetype_id><value>openEHR-EHR-CLUSTER.second.v1</value></archetype_id>
+        <term_definitions code="at0000"><items id="text">Second</items></term_definitions>
+      </children>
+    </attributes>
+    <archetype_id><value>openEHR-EHR-COMPOSITION.outer.v1</value></archetype_id>
+    <term_definitions code="at0000"><items id="text">Outer</items></term_definitions>
+  </definition>
+</template>
+"""
+
+
+class TestArchetypeScopedTerms:
+    """at-codes resolve in their own archetype root's term definitions."""
+
+    def test_sibling_archetype_roots_do_not_collide(self) -> None:
+        """Sibling roots share node_id at0000 but have distinct names."""
+        result = OPTValidator().validate_string(_two_archetype_opt())
+        assert not any(i.code == issue_codes.FLAT_PATH_COLLISION for i in result.issues)
+
+    def test_real_world_opt_has_no_errors(self) -> None:
+        """The Archetype Designer vital-signs OPT, accepted by EHRbase, has no errors."""
+        path = Path(__file__).parent / "fixtures" / "vital_signs.opt"
+        result = OPTValidator().validate_file(path)
+        assert [i.code for i in result.issues if i.severity == "error"] == []
+        assert not any(i.code == issue_codes.FLAT_PATH_COLLISION for i in result.issues)
