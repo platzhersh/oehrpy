@@ -15,6 +15,7 @@ from .issue_codes import (
     FLAT_PATH_COLLISION,
     RENAMED_NODE_DETECTED,
 )
+from .term_definitions import collect_term_definitions
 
 IssueData = dict[str, str | None]
 
@@ -86,46 +87,8 @@ def _find_text(element: Element, path: str, ns: dict[str, str]) -> str | None:
 
 
 def _collect_term_definitions(root: Element, language: str) -> dict[str, str]:
-    """Collect term definitions for a language."""
-    terms: dict[str, str] = {}
-    for el in root.iter():
-        tag = el.tag
-        if isinstance(tag, str):
-            local = tag.split("}")[-1] if "}" in tag else tag
-            if local == "term_definitions":
-                lang_attr = el.get("language", "")
-                if lang_attr == language:
-                    for item in el:
-                        item_tag = item.tag
-                        if isinstance(item_tag, str):
-                            item_local = item_tag.split("}")[-1] if "}" in item_tag else item_tag
-                            if item_local == "items":
-                                code = item.get("code", "")
-                                if code:
-                                    text_val = _get_term_text(item)
-                                    if text_val:
-                                        terms[code] = text_val
-    return terms
-
-
-def _get_term_text(items_element: Element) -> str | None:
-    """Extract text value from term_definitions items."""
-    for sub in items_element:
-        tag = sub.tag
-        if isinstance(tag, str):
-            local = tag.split("}")[-1] if "}" in tag else tag
-            if local == "items":
-                item_id = sub.get("id", "")
-                if item_id == "text":
-                    for val in sub:
-                        val_tag = val.tag
-                        if isinstance(val_tag, str):
-                            val_local = val_tag.split("}")[-1] if "}" in val_tag else val_tag
-                            if val_local == "value" and val.text:
-                                return val.text.strip()
-                    if sub.text and sub.text.strip():
-                        return sub.text.strip()
-    return None
+    """Term texts by at-code for ``language`` (terms without text are left out)."""
+    return {code: text for code, text in collect_term_definitions(root, language).items() if text}
 
 
 def analyze_concept_path(root: Element, ns: dict[str, str]) -> list[IssueData]:
