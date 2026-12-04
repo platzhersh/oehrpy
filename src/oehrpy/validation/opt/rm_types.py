@@ -57,22 +57,59 @@ PRIMITIVE_RM_TYPES: frozenset[str] = frozenset(
 )
 
 
+# DV_ORDERED and its descendants in RM 1.1.0. The generated RM classes do not
+# model inheritance, so the hierarchy is listed explicitly.
+DV_ORDERED_TYPES: frozenset[str] = frozenset(
+    {
+        "DV_ORDERED",
+        "DV_ORDINAL",
+        "DV_SCALE",
+        "DV_QUANTIFIED",
+        "DV_AMOUNT",
+        "DV_ABSOLUTE_QUANTITY",
+        "DV_QUANTITY",
+        "DV_COUNT",
+        "DV_PROPORTION",
+        "DV_TEMPORAL",
+        "DV_DATE",
+        "DV_TIME",
+        "DV_DATE_TIME",
+        "DV_DURATION",
+    }
+)
+
+# Generic RM types that appear in OPTs, mapped to the allowed types of each
+# generic parameter (RM 1.1.0: DV_INTERVAL<T: DV_ORDERED>,
+# REFERENCE_RANGE<T: DV_ORDERED>).
+GENERIC_RM_TYPES: dict[str, tuple[frozenset[str], ...]] = {
+    "DV_INTERVAL": (DV_ORDERED_TYPES,),
+    "REFERENCE_RANGE": (DV_ORDERED_TYPES,),
+}
+
+
 def is_known_rm_type(rm_type: str) -> bool:
     """Return True if ``rm_type`` is a valid rm_type_name in an OPT.
 
     Accepts RM classes, primitive types and generic types such as
-    ``DV_INTERVAL<DV_QUANTITY>``, whose base and parameters must be known.
+    ``DV_INTERVAL<DV_QUANTITY>``. A generic type must have a known generic
+    base, the declared number of parameters, and parameters that satisfy the
+    base's constraints. Parsing is a single non-recursive step, so nested or
+    malformed generics are rejected rather than recursed into.
     """
     rm_type = rm_type.strip()
     if rm_type in KNOWN_RM_TYPES or rm_type in PRIMITIVE_RM_TYPES:
         return True
-    if rm_type.endswith(">") and "<" in rm_type:
-        base, _, params = rm_type[:-1].partition("<")
-        parts = [p.strip() for p in params.split(",")]
-        return (
-            is_known_rm_type(base) and bool(parts) and all(p and is_known_rm_type(p) for p in parts)
-        )
-    return False
+    if not rm_type.endswith(">") or "<" not in rm_type:
+        return False
+
+    base, _, params = rm_type[:-1].partition("<")
+    constraints = GENERIC_RM_TYPES.get(base.strip())
+    if constraints is None or "<" in params or ">" in params:
+        return False
+    parts = [p.strip() for p in params.split(",")]
+    if len(parts) != len(constraints):
+        return False
+    return all(part in allowed for part, allowed in zip(parts, constraints, strict=True))
 
 
 def suggest_rm_type(invalid_type: str) -> str | None:

@@ -1005,8 +1005,35 @@ class TestRMTypeNames:
 
         assert is_known_rm_type(rm_type)
 
-    @pytest.mark.parametrize("rm_type", ["DV_FOO", "DV_INTERVAL<DV_FOO>", "DV_INTERVAL<>"])
+    @pytest.mark.parametrize(
+        "rm_type",
+        [
+            "DV_FOO",
+            "DV_INTERVAL<DV_FOO>",
+            "DV_INTERVAL<>",
+            # Parameter must be DV_ORDERED, and exactly one is declared
+            "DV_INTERVAL<STRING>",
+            "DV_INTERVAL<DV_TEXT>",
+            "DV_INTERVAL<DV_QUANTITY,DV_QUANTITY>",
+            # Base is not generic
+            "STRING<STRING>",
+            "DV_QUANTITY<DV_COUNT>",
+            # Nesting is not supported
+            "DV_INTERVAL<DV_INTERVAL<DV_QUANTITY>>",
+        ],
+    )
     def test_unknown_types_rejected(self, rm_type: str) -> None:
         from oehrpy.validation.opt.rm_types import is_known_rm_type
 
         assert not is_known_rm_type(rm_type)
+
+    def test_deeply_nested_generic_does_not_raise(self) -> None:
+        """Pathological nesting is rejected without RecursionError."""
+        n = 5000
+        xml = MINIMAL_VALID_OPT.replace(
+            "<rm_type_name>COMPOSITION</rm_type_name>",
+            f"<rm_type_name>{'STRING&lt;' * n}STRING{'&gt;' * n}</rm_type_name>",
+            1,
+        )
+        result = OPTValidator().validate_string(xml)
+        assert any(i.code == issue_codes.INVALID_RM_TYPE for i in result.issues)
