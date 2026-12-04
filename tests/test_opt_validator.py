@@ -635,6 +635,134 @@ class TestSemanticIntegrity:
         assert not any(i.code == issue_codes.UNKNOWN_TERMINOLOGY_ID for i in result.issues)
 
 
+def _archetype_designer_opt(cluster_terms: str) -> str:
+    """OPT 1.4 in the layout Archetype Designer emits and EHRbase accepts.
+
+    Term definitions are ``<term_definitions code="...">`` children of each
+    archetype root, not a language-grouped ontology section.
+    """
+    return f"""\
+<?xml version="1.0" encoding="UTF-8"?>
+<template xmlns="http://schemas.openehr.org/v1"
+          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <language>
+    <terminology_id><value>ISO_639-1</value></terminology_id>
+    <code_string>en</code_string>
+  </language>
+  <description>
+    <lifecycle_state>published</lifecycle_state>
+  </description>
+  <template_id><value>Scoped.v1</value></template_id>
+  <concept>Scoped.v1</concept>
+  <definition>
+    <rm_type_name>COMPOSITION</rm_type_name>
+    <occurrences><lower>1</lower><upper>1</upper></occurrences>
+    <node_id>at0000</node_id>
+    <attributes xsi:type="C_MULTIPLE_ATTRIBUTE">
+      <rm_attribute_name>content</rm_attribute_name>
+      <children xsi:type="C_ARCHETYPE_ROOT">
+        <rm_type_name>CLUSTER</rm_type_name>
+        <occurrences><lower>1</lower><upper>1</upper></occurrences>
+        <node_id>at0000</node_id>
+        <attributes xsi:type="C_MULTIPLE_ATTRIBUTE">
+          <rm_attribute_name>items</rm_attribute_name>
+          <children xsi:type="C_COMPLEX_OBJECT">
+            <rm_type_name>ELEMENT</rm_type_name>
+            <occurrences><lower>1</lower><upper>1</upper></occurrences>
+            <node_id>at0001</node_id>
+          </children>
+        </attributes>
+        <archetype_id><value>openEHR-EHR-CLUSTER.inner.v1</value></archetype_id>
+        {cluster_terms}
+      </children>
+    </attributes>
+    <archetype_id><value>openEHR-EHR-COMPOSITION.outer.v1</value></archetype_id>
+    <template_id><value>Scoped.v1</value></template_id>
+    <term_definitions code="at0000">
+      <items id="text">Outer</items>
+      <items id="description">Outer composition</items>
+    </term_definitions>
+    <term_definitions code="at0001">
+      <items id="text">Outer only</items>
+    </term_definitions>
+  </definition>
+</template>
+"""
+
+
+class TestArchetypeScopedTermDefinitions:
+    """OPT 1.4 per-archetype ``<term_definitions code=...>`` layout."""
+
+    _TERM_CODES = {
+        issue_codes.MISSING_TERM_DEF,
+        issue_codes.MANDATORY_NODE_NO_NAME,
+    }
+
+    def test_inline_term_definitions_are_recognised(self) -> None:
+        xml = _archetype_designer_opt(
+            '<term_definitions code="at0000"><items id="text">Inner</items>'
+            "</term_definitions>"
+            '<term_definitions code="at0001"><items id="text">Element</items>'
+            "</term_definitions>"
+        )
+        result = OPTValidator().validate_string(xml)
+        assert not [i for i in result.issues if i.code in self._TERM_CODES]
+        assert result.is_valid
+
+    def test_term_codes_do_not_leak_across_archetypes(self) -> None:
+        """at0001 defined in the outer archetype does not cover the inner one."""
+        xml = _archetype_designer_opt(
+            '<term_definitions code="at0000"><items id="text">Inner</items></term_definitions>'
+        )
+        result = OPTValidator().validate_string(xml)
+        missing = [i for i in result.issues if i.code == issue_codes.MISSING_TERM_DEF]
+        assert [(i.node_id, i.archetype_id) for i in missing] == [
+            ("at0001", "openEHR-EHR-CLUSTER.inner.v1")
+        ]
+
+    def test_sibling_archetype_roots_do_not_collide(self) -> None:
+        """Sibling archetype roots all have node_id at0000 but distinct names."""
+        path = Path(__file__).parent / "fixtures" / "vital_signs.opt"
+        result = OPTValidator().validate_file(path)
+        codes = {i.code for i in result.issues}
+        assert issue_codes.MISSING_TERM_DEF not in codes
+        assert issue_codes.MANDATORY_NODE_NO_NAME not in codes
+        assert issue_codes.FLAT_PATH_COLLISION not in codes
+
+    def test_real_world_opt_has_no_errors(self) -> None:
+        """The Archetype Designer vital-signs OPT (accepted by EHRbase) is valid.
+
+        It uses the abstract EVENT type and keeps bindings for archetype
+        nodes the template excludes; neither is an error.
+        """
+        path = Path(__file__).parent / "fixtures" / "vital_signs.opt"
+        result = OPTValidator().validate_file(path)
+        assert [i.code for i in result.issues if i.severity == "error"] == []
+        assert result.is_valid
+
+    def test_binding_for_excluded_node_is_not_orphan(self) -> None:
+        """A binding whose code the archetype defines is fine even if the node is excluded."""
+        bindings = (
+            '<term_bindings terminology="SNOMED-CT">'
+            '<items code="at0002"><value><terminology_id><value>SNOMED-CT</value>'
+            "</terminology_id><code_string>1</code_string></value></items>"
+            '<items code="at0099"><value><terminology_id><value>SNOMED-CT</value>'
+            "</terminology_id><code_string>2</code_string></value></items>"
+            "</term_bindings>"
+        )
+        xml = _archetype_designer_opt(
+            '<term_definitions code="at0000"><items id="text">Inner</items></term_definitions>'
+            '<term_definitions code="at0001"><items id="text">Element</items></term_definitions>'
+            '<term_definitions code="at0002"><items id="text">Excluded</items></term_definitions>'
+            + bindings
+        )
+        result = OPTValidator().validate_string(xml)
+        orphans = [
+            i.node_id for i in result.issues if i.code == issue_codes.ORPHAN_TERMINOLOGY_BINDING
+        ]
+        assert orphans == ["at0099"]
+
+
 # ===========================================================================
 # Category C: Structural warnings
 # ===========================================================================
@@ -805,13 +933,11 @@ class TestOPTValidatorIntegration:
         assert result.warning_count == len(result.warnings)
 
     def test_parse_opt_with_validation(self) -> None:
-        """parse_opt with validate=True raises on real OPT with issues."""
+        """parse_opt with validate=True accepts a valid real-world OPT."""
         from oehrpy.templates import parse_opt
 
-        # The sample vital_signs.opt has validation issues (missing term defs etc.)
-        # so validate=True should raise
-        with pytest.raises(OPTValidationError):
-            parse_opt(self.sample_opt_path, validate=True)
+        template = parse_opt(self.sample_opt_path, validate=True)
+        assert template.template_id is not None
 
     def test_parse_opt_string_with_validation(self) -> None:
         """parse_opt from string with validate=True works."""
@@ -830,14 +956,16 @@ class TestOPTValidatorIntegration:
             parse_opt(xml, validate=True)
         assert exc_info.value.result.error_count > 0
 
-    def test_generate_builder_with_validation(self) -> None:
-        """generate_builder_from_opt raises when validate=True and OPT has issues."""
+    def test_generate_builder_with_validation(self, tmp_path: Path) -> None:
+        """generate_builder_from_opt validates when validate=True."""
         from oehrpy.templates import generate_builder_from_opt
 
-        # The sample vital_signs.opt has validation issues,
-        # so explicit validate=True should raise
+        assert "Builder" in generate_builder_from_opt(self.sample_opt_path, validate=True)
+
+        invalid = tmp_path / "invalid.opt"
+        invalid.write_text(_make_opt(rm_type_name="INVALID_TYPE_XYZ"), encoding="utf-8")
         with pytest.raises(OPTValidationError):
-            generate_builder_from_opt(self.sample_opt_path, validate=True)
+            generate_builder_from_opt(invalid, validate=True)
 
     def test_generate_builder_validation_disabled(self) -> None:
         """generate_builder_from_opt skips validation by default."""
@@ -998,7 +1126,18 @@ class TestRMTypeNames:
 
     @pytest.mark.parametrize(
         "rm_type",
-        ["BOOLEAN", "INTEGER", "STRING", "DV_INTERVAL<DV_QUANTITY>", "DV_INTERVAL<DV_TIME>"],
+        [
+            "BOOLEAN",
+            "INTEGER",
+            "STRING",
+            "DV_INTERVAL<DV_QUANTITY>",
+            "DV_INTERVAL<DV_TIME>",
+            # Abstract RM classes used for "any subtype" nodes
+            "EVENT",
+            "ITEM_STRUCTURE",
+            "DATA_VALUE",
+            "PARTY_PROXY",
+        ],
     )
     def test_primitive_and_generic_types_accepted(self, rm_type: str) -> None:
         from oehrpy.validation.opt.rm_types import is_known_rm_type

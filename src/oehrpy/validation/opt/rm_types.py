@@ -57,6 +57,35 @@ PRIMITIVE_RM_TYPES: frozenset[str] = frozenset(
 )
 
 
+# Abstract RM classes. They are not generated as concrete RM classes, but OPT
+# 1.4 uses them as rm_type_name of nodes that accept any concrete subtype,
+# e.g. EVENT for an "any event" node (POINT_EVENT or INTERVAL_EVENT).
+ABSTRACT_RM_TYPES: frozenset[str] = frozenset(
+    {
+        "LOCATABLE",
+        "PATHABLE",
+        "CONTENT_ITEM",
+        "ENTRY",
+        "CARE_ENTRY",
+        "EVENT",
+        "DATA_STRUCTURE",
+        "ITEM_STRUCTURE",
+        "ITEM",
+        "DATA_VALUE",
+        "DV_ENCAPSULATED",
+        "DV_ORDERED",
+        "DV_QUANTIFIED",
+        "DV_AMOUNT",
+        "DV_ABSOLUTE_QUANTITY",
+        "DV_TEMPORAL",
+        "PARTY_PROXY",
+        "OBJECT_ID",
+        "UID_BASED_ID",
+        "UID",
+    }
+)
+
+
 # DV_ORDERED and its descendants in RM 1.1.0. The generated RM classes do not
 # model inheritance, so the hierarchy is listed explicitly.
 DV_ORDERED_TYPES: frozenset[str] = frozenset(
@@ -90,14 +119,14 @@ GENERIC_RM_TYPES: dict[str, tuple[frozenset[str], ...]] = {
 def is_known_rm_type(rm_type: str) -> bool:
     """Return True if ``rm_type`` is a valid rm_type_name in an OPT.
 
-    Accepts RM classes, primitive types and generic types such as
+    Accepts RM classes, abstract RM classes, primitive types and generic types such as
     ``DV_INTERVAL<DV_QUANTITY>``. A generic type must have a known generic
     base, the declared number of parameters, and parameters that satisfy the
     base's constraints. Parsing is a single non-recursive step, so nested or
     malformed generics are rejected rather than recursed into.
     """
     rm_type = rm_type.strip()
-    if rm_type in KNOWN_RM_TYPES or rm_type in PRIMITIVE_RM_TYPES:
+    if rm_type in KNOWN_RM_TYPES or rm_type in PRIMITIVE_RM_TYPES or rm_type in ABSTRACT_RM_TYPES:
         return True
     if not rm_type.endswith(">") or "<" not in rm_type:
         return False

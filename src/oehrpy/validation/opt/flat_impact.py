@@ -15,6 +15,7 @@ from .issue_codes import (
     FLAT_PATH_COLLISION,
     RENAMED_NODE_DETECTED,
 )
+from .terms import build_term_scopes
 
 IssueData = dict[str, str | None]
 
@@ -85,49 +86,6 @@ def _find_text(element: Element, path: str, ns: dict[str, str]) -> str | None:
     return None
 
 
-def _collect_term_definitions(root: Element, language: str) -> dict[str, str]:
-    """Collect term definitions for a language."""
-    terms: dict[str, str] = {}
-    for el in root.iter():
-        tag = el.tag
-        if isinstance(tag, str):
-            local = tag.split("}")[-1] if "}" in tag else tag
-            if local == "term_definitions":
-                lang_attr = el.get("language", "")
-                if lang_attr == language:
-                    for item in el:
-                        item_tag = item.tag
-                        if isinstance(item_tag, str):
-                            item_local = item_tag.split("}")[-1] if "}" in item_tag else item_tag
-                            if item_local == "items":
-                                code = item.get("code", "")
-                                if code:
-                                    text_val = _get_term_text(item)
-                                    if text_val:
-                                        terms[code] = text_val
-    return terms
-
-
-def _get_term_text(items_element: Element) -> str | None:
-    """Extract text value from term_definitions items."""
-    for sub in items_element:
-        tag = sub.tag
-        if isinstance(tag, str):
-            local = tag.split("}")[-1] if "}" in tag else tag
-            if local == "items":
-                item_id = sub.get("id", "")
-                if item_id == "text":
-                    for val in sub:
-                        val_tag = val.tag
-                        if isinstance(val_tag, str):
-                            val_local = val_tag.split("}")[-1] if "}" in val_tag else val_tag
-                            if val_local == "value" and val.text:
-                                return val.text.strip()
-                    if sub.text and sub.text.strip():
-                        return sub.text.strip()
-    return None
-
-
 def analyze_concept_path(root: Element, ns: dict[str, str]) -> list[IssueData]:
     """Analyze how the template concept maps to a FLAT path prefix."""
     issues: list[IssueData] = []
@@ -166,7 +124,10 @@ def detect_renamed_nodes(
     """
     issues: list[IssueData] = []
 
-    term_defs = _collect_term_definitions(root, language)
+    definition = _find_child(root, "definition")
+    if definition is None:
+        return issues
+    scopes = build_term_scopes(root, definition, language)
 
     def _check_node(element: Element, current_archetype: str | None) -> None:
         # Check for archetype_id (new scope)
@@ -189,7 +150,7 @@ def detect_renamed_nodes(
             if val_el is not None and val_el.text and val_el.text.strip():
                 override_name = val_el.text.strip()
                 # Check against ontology name
-                ontology_name = term_defs.get(node_id, "")
+                ontology_name = scopes.get(element, {}).get(node_id, "")
                 if ontology_name and override_name != ontology_name:
                     override_segment = _to_flat_segment(override_name)
                     ontology_segment = _to_flat_segment(ontology_name)
@@ -210,9 +171,7 @@ def detect_renamed_nodes(
         for child in element:
             _check_node(child, current_archetype)
 
-    definition = _find_child(root, "definition")
-    if definition is not None:
-        _check_node(definition, None)
+    _check_node(definition, None)
 
     return issues
 
@@ -225,7 +184,10 @@ def detect_flat_path_collisions(
     """Detect cases where two sibling nodes produce the same FLAT path segment."""
     issues: list[IssueData] = []
 
-    term_defs = _collect_term_definitions(root, language)
+    definition = _find_child(root, "definition")
+    if definition is None:
+        return issues
+    scopes = build_term_scopes(root, definition, language)
 
     def _local(tag: object) -> str:
         if not isinstance(tag, str):
@@ -248,12 +210,8 @@ def detect_flat_path_collisions(
             if val_el is not None and val_el.text:
                 name = val_el.text.strip()
         if not name:
-            name = term_defs.get(node_id, node_id)
+            name = scopes.get(node, {}).get(node_id) or node_id
         return _to_flat_segment(name), node_id
-
-    definition = _find_child(root, "definition")
-    if definition is None:
-        return issues
 
     # Single linear pass: siblings are the <children> of one <attributes>
     # element. (A recursive walk that re-descended into structural nodes

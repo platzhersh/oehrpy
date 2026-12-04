@@ -15,6 +15,7 @@ from .issue_codes import (
     ORPHAN_TERMINOLOGY_BINDING,
     UNKNOWN_TERMINOLOGY_ID,
 )
+from .terms import build_term_scopes
 
 IssueData = dict[str, str | None]
 
@@ -75,62 +76,11 @@ def _collect_node_ids(element: Element) -> set[str]:
     return node_ids
 
 
-def _collect_term_definitions(root: Element, language: str) -> dict[str, str]:
-    """Collect all term definitions for the given language.
-
-    Returns a dict mapping at-codes to their text values.
-    """
-    terms: dict[str, str] = {}
-
-    # Search for ontology section
-    for el in root.iter():
-        tag = el.tag
-        if isinstance(tag, str):
-            local = tag.split("}")[-1] if "}" in tag else tag
-            if local == "term_definitions":
-                lang_attr = el.get("language", "")
-                if lang_attr == language:
-                    # Find all items with code attribute
-                    for item in el:
-                        item_tag = item.tag
-                        if isinstance(item_tag, str):
-                            item_local = item_tag.split("}")[-1] if "}" in item_tag else item_tag
-                            if item_local == "items":
-                                code = item.get("code", "")
-                                if code:
-                                    # Find the text value
-                                    text_val = _get_term_text(item)
-                                    terms[code] = text_val or ""
-    return terms
-
-
-def _get_term_text(items_element: Element) -> str | None:
-    """Extract text value from a term_definitions items element."""
-    for sub in items_element:
-        tag = sub.tag
-        if isinstance(tag, str):
-            local = tag.split("}")[-1] if "}" in tag else tag
-            if local == "items":
-                item_id = sub.get("id", "")
-                if item_id == "text":
-                    # Get the value child
-                    for val in sub:
-                        val_tag = val.tag
-                        if isinstance(val_tag, str):
-                            val_local = val_tag.split("}")[-1] if "}" in val_tag else val_tag
-                            if val_local == "value" and val.text:
-                                return val.text.strip()
-                    # Fallback: direct text
-                    if sub.text and sub.text.strip():
-                        return sub.text.strip()
-    return None
-
-
 def _collect_terminology_bindings(
     root: Element,
-) -> list[tuple[str, str]]:
-    """Collect terminology bindings as (code, terminology_id) pairs."""
-    bindings: list[tuple[str, str]] = []
+) -> list[tuple[str, str, Element]]:
+    """Collect terminology bindings as (code, terminology_id, term_bindings) triples."""
+    bindings: list[tuple[str, str, Element]] = []
 
     for el in root.iter():
         tag = el.tag
@@ -145,7 +95,7 @@ def _collect_terminology_bindings(
                         if item_local == "items":
                             code = item.get("code", "")
                             if code:
-                                bindings.append((code, terminology))
+                                bindings.append((code, terminology, el))
 
     return bindings
 
@@ -155,32 +105,51 @@ def check_ontology_completeness(
     ns: dict[str, str],
     language: str = "en",
 ) -> list[IssueData]:
-    """Check that every node_id has a corresponding term definition."""
+    """Check that every node_id has a term definition in its archetype."""
     issues: list[IssueData] = []
 
     definition = _find_child(root, "definition")
     if definition is None:
         return issues
 
-    node_ids = _collect_node_ids(definition)
-    term_defs = _collect_term_definitions(root, language)
+    scopes = build_term_scopes(root, definition, language)
+    reported: set[tuple[str | None, str]] = set()
 
-    for nid in sorted(node_ids):
-        # Skip empty-ish node IDs
-        if not nid.startswith("at"):
-            continue
-        if nid not in term_defs:
+    stack: list[tuple[Element, str | None]] = [(definition, None)]
+    while stack:
+        el, archetype_id = stack.pop()
+        arch_el = _find_child(el, "archetype_id")
+        if arch_el is not None:
+            val = _find_child(arch_el, "value")
+            if val is not None and val.text and val.text.strip():
+                archetype_id = val.text.strip()
+
+        node_id_el = _find_child(el, "node_id")
+        nid = node_id_el.text.strip() if node_id_el is not None and node_id_el.text else ""
+        if (
+            nid.startswith("at")
+            and nid not in scopes.get(el, {})
+            and (archetype_id, nid) not in reported
+        ):
+            reported.add((archetype_id, nid))
+            where = f" in archetype '{archetype_id}'" if archetype_id else ""
             issues.append(
                 _make_issue(
                     MISSING_TERM_DEF,
-                    f"node_id '{nid}' has no term definition in language '{language}'.",
+                    f"node_id '{nid}'{where} has no term definition in language '{language}'.",
                     node_id=nid,
+                    archetype_id=archetype_id,
                     suggestion=(
-                        f"Add a term_definition entry for '{nid}' in the ontology section."
+                        f'Add a <term_definitions code="{nid}"> entry to the archetype root.'
                     ),
                 )
             )
 
+        for child in el:
+            if isinstance(child.tag, str):
+                stack.append((child, archetype_id))
+
+    issues.sort(key=lambda i: (i["archetype_id"] or "", i["node_id"] or ""))
     return issues
 
 
@@ -209,8 +178,15 @@ def _collect_terminologies_available(root: Element) -> set[str]:
 def check_terminology_bindings(
     root: Element,
     ns: dict[str, str],
+    language: str = "en",
 ) -> list[IssueData]:
-    """Check that terminology bindings reference existing node_ids."""
+    """Check that terminology bindings reference codes that exist.
+
+    In OPT 1.4 each archetype root carries the archetype's full set of term
+    bindings, including bindings for nodes the template excludes. Such a
+    binding is fine as long as its code is defined in that archetype's term
+    definitions; only codes unknown to the archetype are orphans.
+    """
     issues: list[IssueData] = []
 
     definition = _find_child(root, "definition")
@@ -218,14 +194,16 @@ def check_terminology_bindings(
         return issues
 
     node_ids = _collect_node_ids(definition)
+    scopes = build_term_scopes(root, definition, language)
     bindings = _collect_terminology_bindings(root)
     available = _collect_terminologies_available(root)
 
     # Track which terminology IDs we've already flagged to avoid duplicates
     flagged_terminologies: set[str] = set()
 
-    for code, terminology in bindings:
-        if code.startswith("at") and code not in node_ids:
+    for code, terminology, bindings_el in bindings:
+        archetype_terms = scopes.get(bindings_el, {})
+        if code.startswith("at") and code not in node_ids and code not in archetype_terms:
             issues.append(
                 _make_issue(
                     ORPHAN_TERMINOLOGY_BINDING,
@@ -273,7 +251,7 @@ def check_mandatory_node_names(
     if definition is None:
         return issues
 
-    term_defs = _collect_term_definitions(root, language)
+    scopes = build_term_scopes(root, definition, language)
 
     def _check_element(el: Element, path: str) -> None:
         # Get node_id
@@ -304,7 +282,8 @@ def check_mandatory_node_names(
                     has_name = True
 
             # Check term definitions
-            has_term = node_id in term_defs and bool(term_defs[node_id])
+            term_defs = scopes.get(el, {})
+            has_term = bool(term_defs.get(node_id))
 
             if not has_name and not has_term:
                 issues.append(
@@ -347,6 +326,6 @@ def run_semantic_checks(
     """
     issues: list[IssueData] = []
     issues.extend(check_ontology_completeness(root, ns, language))
-    issues.extend(check_terminology_bindings(root, ns))
+    issues.extend(check_terminology_bindings(root, ns, language))
     issues.extend(check_mandatory_node_names(root, ns, language))
     return issues
