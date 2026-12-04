@@ -227,42 +227,50 @@ def detect_flat_path_collisions(
 
     term_defs = _collect_term_definitions(root, language)
 
-    def _check_siblings(element: Element) -> None:
-        # Collect FLAT segments for children of this element
+    def _local(tag: object) -> str:
+        if not isinstance(tag, str):
+            return ""
+        return tag.split("}")[-1] if "}" in tag else tag
+
+    def _segment_for(node: Element) -> tuple[str, str] | None:
+        node_id_el = _find_child(node, "node_id")
+        if node_id_el is None or not node_id_el.text:
+            return None
+        node_id = node_id_el.text.strip()
+        if not node_id:
+            return None
+
+        # Determine the name that will be used for the FLAT path
+        name_el = _find_child(node, "name")
+        name = ""
+        if name_el is not None:
+            val_el = _find_child(name_el, "value")
+            if val_el is not None and val_el.text:
+                name = val_el.text.strip()
+        if not name:
+            name = term_defs.get(node_id, node_id)
+        return _to_flat_segment(name), node_id
+
+    definition = _find_child(root, "definition")
+    if definition is None:
+        return issues
+
+    # Single linear pass: siblings are the <children> of one <attributes>
+    # element. (A recursive walk that re-descended into structural nodes
+    # was exponential in template depth and hung on real-world OPTs.)
+    for attribute in definition.iter():
+        if _local(attribute.tag) != "attributes":
+            continue
+
         segments: dict[str, list[str]] = {}
-
-        for child in element:
-            child_tag = child.tag
-            if isinstance(child_tag, str):
-                local = child_tag.split("}")[-1] if "}" in child_tag else child_tag
-                if local in ("children", "attributes"):
-                    # Check children within this structural node
-                    _check_siblings(child)
-                    continue
-
-            # Get node_id
-            node_id_el = _find_child(child, "node_id")
-            if node_id_el is None or not node_id_el.text:
+        for child in attribute:
+            if _local(child.tag) != "children":
                 continue
-            node_id = node_id_el.text.strip()
-            if not node_id:
+            found = _segment_for(child)
+            if found is None:
                 continue
-
-            # Determine the name that will be used for FLAT path
-            name_el = _find_child(child, "name")
-            name = ""
-            if name_el is not None:
-                val_el = _find_child(name_el, "value")
-                if val_el is not None and val_el.text:
-                    name = val_el.text.strip()
-            if not name:
-                name = term_defs.get(node_id, node_id)
-
-            segment = _to_flat_segment(name)
-            if segment in segments:
-                segments[segment].append(node_id)
-            else:
-                segments[segment] = [node_id]
+            segment, node_id = found
+            segments.setdefault(segment, []).append(node_id)
 
         for segment, nids in segments.items():
             if len(nids) > 1:
@@ -277,14 +285,6 @@ def detect_flat_path_collisions(
                         ),
                     )
                 )
-
-        # Recurse into children
-        for child in element:
-            _check_siblings(child)
-
-    definition = _find_child(root, "definition")
-    if definition is not None:
-        _check_siblings(definition)
 
     return issues
 

@@ -24,7 +24,7 @@ from .issue_codes import (
     XML_ENCODING_ISSUE,
     XML_WRONG_NAMESPACE,
 )
-from .rm_types import KNOWN_RM_TYPES, suggest_rm_type
+from .rm_types import is_known_rm_type, suggest_rm_type
 
 # OPT 1.4 expected namespace
 OPT_NAMESPACE = "http://schemas.openehr.org/v1"
@@ -566,7 +566,7 @@ def check_rm_type_names(root: Element, ns: dict[str, str]) -> list[IssueData]:
             local = tag.split("}")[-1] if "}" in tag else tag
             if local == "rm_type_name" and el.text and el.text.strip():
                 rm_type = el.text.strip()
-                if rm_type not in KNOWN_RM_TYPES:
+                if not is_known_rm_type(rm_type):
                     suggestion = suggest_rm_type(rm_type)
                     msg = f"rm_type_name '{rm_type}' is not a valid openEHR RM 1.1.0 type."
                     sug = None
