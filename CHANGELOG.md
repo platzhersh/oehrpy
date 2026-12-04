@@ -1,6 +1,29 @@
 # CHANGELOG
 
 
+## v0.18.1 (2026-12-04)
+
+### Bug Fixes
+
+- **client**: Send CANONICAL as JSON to EHRBase (#110)
+  ([#110](https://github.com/platzhersh/oehrpy/pull/110),
+  [`ee493f1`](https://github.com/platzhersh/oehrpy/commit/ee493f15bac166f9f905ce52eabe64da6f284683))
+
+- **validation**: Stop OPT validator hanging on deep templates (#111)
+  ([#111](https://github.com/platzhersh/oehrpy/pull/111),
+  [`5af06ac`](https://github.com/platzhersh/oehrpy/commit/5af06ac1f90e2a9378b7975684a0506a917163d1))
+
+### Build System
+
+- **deps**: Bump astro from 7.3.5 to 7.4.7 in /website (#104)
+  ([#104](https://github.com/platzhersh/oehrpy/pull/104),
+  [`fbd8cd1`](https://github.com/platzhersh/oehrpy/commit/fbd8cd113a2c595cded7b9192e03962abea8109a))
+
+- **deps-dev**: Bump qs from 6.15.2 to 6.17.1 in /vscode-extension (#109)
+  ([#109](https://github.com/platzhersh/oehrpy/pull/109),
+  [`b841a08`](https://github.com/platzhersh/oehrpy/commit/b841a087f50ac1809253e55586f79df06e5cc91a))
+
+
 ## v0.18.0 (2026-11-29)
 
 ### Bug Fixes
