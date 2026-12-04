@@ -997,6 +997,33 @@ class TestRMTypeNames:
     """rm_type_name values that are valid in OPTs but are not RM classes."""
 
     @pytest.mark.parametrize(
+        "rm_type", ["EVENT", "ITEM", "ITEM_STRUCTURE", "DATA_VALUE", "ENTRY", "CARE_ENTRY"]
+    )
+    def test_abstract_rm_types_accepted(self, rm_type: str) -> None:
+        """Templates may constrain abstract classes, e.g. EVENT[at0002] for any_event."""
+        from oehrpy.validation.opt.rm_types import is_known_rm_type
+
+        assert is_known_rm_type(rm_type)
+
+    def test_event_node_has_no_invalid_rm_type(self) -> None:
+        xml = MINIMAL_VALID_OPT.replace(
+            "<rm_type_name>COMPOSITION</rm_type_name>", "<rm_type_name>EVENT</rm_type_name>", 1
+        )
+        result = OPTValidator().validate_string(xml)
+        assert issue_codes.INVALID_RM_TYPE not in [i.code for i in result.issues]
+
+    def test_abstract_types_are_not_generated_classes(self) -> None:
+        """They are listed explicitly because the generated RM only has instantiable classes."""
+        from oehrpy.validation.opt.rm_types import ABSTRACT_RM_TYPES, KNOWN_RM_TYPES
+
+        assert ABSTRACT_RM_TYPES.isdisjoint(KNOWN_RM_TYPES)
+
+    def test_misspelled_abstract_type_gets_suggestion(self) -> None:
+        from oehrpy.validation.opt.rm_types import suggest_rm_type
+
+        assert suggest_rm_type("event") == "EVENT"
+
+    @pytest.mark.parametrize(
         "rm_type",
         ["BOOLEAN", "INTEGER", "STRING", "DV_INTERVAL<DV_QUANTITY>", "DV_INTERVAL<DV_TIME>"],
     )
