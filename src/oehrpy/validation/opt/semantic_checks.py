@@ -15,7 +15,7 @@ from .issue_codes import (
     ORPHAN_TERMINOLOGY_BINDING,
     UNKNOWN_TERMINOLOGY_ID,
 )
-from .term_definitions import collect_term_definitions
+from .term_definitions import build_term_scopes, collect_term_definitions
 
 IssueData = dict[str, str | None]
 
@@ -78,9 +78,9 @@ def _collect_node_ids(element: Element) -> set[str]:
 
 def _collect_terminology_bindings(
     root: Element,
-) -> list[tuple[str, str]]:
-    """Collect terminology bindings as (code, terminology_id) pairs."""
-    bindings: list[tuple[str, str]] = []
+) -> list[tuple[str, str, Element]]:
+    """Collect terminology bindings as (code, terminology_id, term_bindings element)."""
+    bindings: list[tuple[str, str, Element]] = []
 
     for el in root.iter():
         tag = el.tag
@@ -95,7 +95,7 @@ def _collect_terminology_bindings(
                         if item_local == "items":
                             code = item.get("code", "")
                             if code:
-                                bindings.append((code, terminology))
+                                bindings.append((code, terminology, el))
 
     return bindings
 
@@ -159,8 +159,14 @@ def _collect_terminologies_available(root: Element) -> set[str]:
 def check_terminology_bindings(
     root: Element,
     ns: dict[str, str],
+    language: str = "en",
 ) -> list[IssueData]:
-    """Check that terminology bindings reference existing node_ids."""
+    """Check that terminology bindings reference codes that exist.
+
+    In OPT 1.4 each archetype root keeps the archetype's full set of term bindings, including
+    bindings for nodes the template excludes. Such a binding is fine while its code is defined in
+    that archetype's term definitions; only codes unknown to the archetype are orphans.
+    """
     issues: list[IssueData] = []
 
     definition = _find_child(root, "definition")
@@ -168,14 +174,16 @@ def check_terminology_bindings(
         return issues
 
     node_ids = _collect_node_ids(definition)
+    scopes = build_term_scopes(root, definition, language)
     bindings = _collect_terminology_bindings(root)
     available = _collect_terminologies_available(root)
 
     # Track which terminology IDs we've already flagged to avoid duplicates
     flagged_terminologies: set[str] = set()
 
-    for code, terminology in bindings:
-        if code.startswith("at") and code not in node_ids:
+    for code, terminology, bindings_el in bindings:
+        archetype_terms = scopes.get(bindings_el, {})
+        if code.startswith("at") and code not in node_ids and code not in archetype_terms:
             issues.append(
                 _make_issue(
                     ORPHAN_TERMINOLOGY_BINDING,
@@ -297,6 +305,6 @@ def run_semantic_checks(
     """
     issues: list[IssueData] = []
     issues.extend(check_ontology_completeness(root, ns, language))
-    issues.extend(check_terminology_bindings(root, ns))
+    issues.extend(check_terminology_bindings(root, ns, language))
     issues.extend(check_mandatory_node_names(root, ns, language))
     return issues
