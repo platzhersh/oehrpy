@@ -31,6 +31,46 @@ def get_known_rm_types() -> frozenset[str]:
 # Cache the set at module level for performance
 KNOWN_RM_TYPES: frozenset[str] = get_known_rm_types()
 
+# Abstract classes of RM 1.1.0 (``is_abstract`` in the official BMM, specifications-ITS-BMM
+# ``openehr_rm_1.1.0.bmm.json``). The RM classes above are generated from the JSON Schema, which
+# only contains instantiable classes, so these are missing from KNOWN_RM_TYPES. Archetypes and
+# templates may still constrain an abstract class, e.g. ``EVENT[at0002]`` for the ``any_event``
+# node, and EHRBase accepts it.
+ABSTRACT_RM_TYPES: frozenset[str] = frozenset(
+    {
+        "ACCESS_CONTROL_SETTINGS",
+        "ACTOR",
+        "AUTHORED_RESOURCE",
+        "CARE_ENTRY",
+        "CONTENT_ITEM",
+        "DATA_STRUCTURE",
+        "DATA_VALUE",
+        "DV_ABSOLUTE_QUANTITY",
+        "DV_AMOUNT",
+        "DV_ENCAPSULATED",
+        "DV_ORDERED",
+        "DV_QUANTIFIED",
+        "DV_TEMPORAL",
+        "DV_TIME_SPECIFICATION",
+        "ENTRY",
+        "EVENT",
+        "EXTERNAL_ENVIRONMENT_ACCESS",
+        "EXTRACT_CONTENT_ITEM",
+        "EXTRACT_ITEM",
+        "ITEM",
+        "ITEM_STRUCTURE",
+        "LOCATABLE",
+        "MESSAGE_CONTENT",
+        "PARTY",
+        "PARTY_PROXY",
+        "PATHABLE",
+        "RESOURCE_USE",
+        "VERSION",
+        "VIEW_ENTRY",
+        "VIEW_ITEM",
+    }
+)
+
 # Primitive types that appear as rm_type_name of C_PRIMITIVE_OBJECT nodes in
 # OPT 1.4 (e.g. DV_BOOLEAN.value -> BOOLEAN). They are not generated as RM
 # classes but are valid in templates.
@@ -90,14 +130,14 @@ GENERIC_RM_TYPES: dict[str, tuple[frozenset[str], ...]] = {
 def is_known_rm_type(rm_type: str) -> bool:
     """Return True if ``rm_type`` is a valid rm_type_name in an OPT.
 
-    Accepts RM classes, primitive types and generic types such as
+    Accepts RM classes, abstract RM classes, primitive types and generic types such as
     ``DV_INTERVAL<DV_QUANTITY>``. A generic type must have a known generic
     base, the declared number of parameters, and parameters that satisfy the
     base's constraints. Parsing is a single non-recursive step, so nested or
     malformed generics are rejected rather than recursed into.
     """
     rm_type = rm_type.strip()
-    if rm_type in KNOWN_RM_TYPES or rm_type in PRIMITIVE_RM_TYPES:
+    if rm_type in KNOWN_RM_TYPES or rm_type in ABSTRACT_RM_TYPES or rm_type in PRIMITIVE_RM_TYPES:
         return True
     if not rm_type.endswith(">") or "<" not in rm_type:
         return False
@@ -112,6 +152,10 @@ def is_known_rm_type(rm_type: str) -> bool:
     return all(part in allowed for part, allowed in zip(parts, constraints, strict=True))
 
 
+# Candidates for "did you mean": every class a template may name
+_SUGGESTION_TYPES: frozenset[str] = KNOWN_RM_TYPES | ABSTRACT_RM_TYPES
+
+
 def suggest_rm_type(invalid_type: str) -> str | None:
     """Suggest a correct RM type name for a misspelled one.
 
@@ -120,7 +164,7 @@ def suggest_rm_type(invalid_type: str) -> str | None:
     invalid_upper = invalid_type.upper()
 
     # Exact case-insensitive match
-    for known in KNOWN_RM_TYPES:
+    for known in _SUGGESTION_TYPES:
         if known.upper() == invalid_upper:
             return known
 
@@ -129,7 +173,7 @@ def suggest_rm_type(invalid_type: str) -> str | None:
     best_score = 0
     best_match: str | None = None
 
-    for known in KNOWN_RM_TYPES:
+    for known in _SUGGESTION_TYPES:
         known_parts = set(known.upper().split("_"))
         # Count shared word parts
         shared = len(invalid_parts & known_parts)
@@ -142,7 +186,7 @@ def suggest_rm_type(invalid_type: str) -> str | None:
                 best_match = known
 
     # Also check substring containment
-    for known in KNOWN_RM_TYPES:
+    for known in _SUGGESTION_TYPES:
         if (known.upper() in invalid_upper or invalid_upper in known.upper()) and best_score < 2:
             return known
 
