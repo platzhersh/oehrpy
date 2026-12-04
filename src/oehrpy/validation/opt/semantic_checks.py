@@ -15,6 +15,7 @@ from .issue_codes import (
     ORPHAN_TERMINOLOGY_BINDING,
     UNKNOWN_TERMINOLOGY_ID,
 )
+from .term_definitions import collect_term_definitions
 
 IssueData = dict[str, str | None]
 
@@ -75,57 +76,6 @@ def _collect_node_ids(element: Element) -> set[str]:
     return node_ids
 
 
-def _collect_term_definitions(root: Element, language: str) -> dict[str, str]:
-    """Collect all term definitions for the given language.
-
-    Returns a dict mapping at-codes to their text values.
-    """
-    terms: dict[str, str] = {}
-
-    # Search for ontology section
-    for el in root.iter():
-        tag = el.tag
-        if isinstance(tag, str):
-            local = tag.split("}")[-1] if "}" in tag else tag
-            if local == "term_definitions":
-                lang_attr = el.get("language", "")
-                if lang_attr == language:
-                    # Find all items with code attribute
-                    for item in el:
-                        item_tag = item.tag
-                        if isinstance(item_tag, str):
-                            item_local = item_tag.split("}")[-1] if "}" in item_tag else item_tag
-                            if item_local == "items":
-                                code = item.get("code", "")
-                                if code:
-                                    # Find the text value
-                                    text_val = _get_term_text(item)
-                                    terms[code] = text_val or ""
-    return terms
-
-
-def _get_term_text(items_element: Element) -> str | None:
-    """Extract text value from a term_definitions items element."""
-    for sub in items_element:
-        tag = sub.tag
-        if isinstance(tag, str):
-            local = tag.split("}")[-1] if "}" in tag else tag
-            if local == "items":
-                item_id = sub.get("id", "")
-                if item_id == "text":
-                    # Get the value child
-                    for val in sub:
-                        val_tag = val.tag
-                        if isinstance(val_tag, str):
-                            val_local = val_tag.split("}")[-1] if "}" in val_tag else val_tag
-                            if val_local == "value" and val.text:
-                                return val.text.strip()
-                    # Fallback: direct text
-                    if sub.text and sub.text.strip():
-                        return sub.text.strip()
-    return None
-
-
 def _collect_terminology_bindings(
     root: Element,
 ) -> list[tuple[str, str]]:
@@ -163,7 +113,7 @@ def check_ontology_completeness(
         return issues
 
     node_ids = _collect_node_ids(definition)
-    term_defs = _collect_term_definitions(root, language)
+    term_defs = collect_term_definitions(root, language)
 
     for nid in sorted(node_ids):
         # Skip empty-ish node IDs
@@ -273,7 +223,7 @@ def check_mandatory_node_names(
     if definition is None:
         return issues
 
-    term_defs = _collect_term_definitions(root, language)
+    term_defs = collect_term_definitions(root, language)
 
     def _check_element(el: Element, path: str) -> None:
         # Get node_id

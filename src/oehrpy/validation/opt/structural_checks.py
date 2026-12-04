@@ -15,6 +15,7 @@ from .issue_codes import (
     CONCEPT_SPECIAL_CHARS,
     DRAFT_LIFECYCLE,
     DUPLICATE_CONSTRAINT_NAME,
+    NESTED_TERM_DEFINITIONS,
     NO_DESCRIPTION_DETAILS,
     PROHIBITED_NODE_IN_TREE,
     SLOT_FILLING_MISMATCH,
@@ -22,6 +23,7 @@ from .issue_codes import (
     UNCONSTRAINED_ARCHETYPE_SLOT,
     UNSTABLE_ARCHETYPE_VERSION,
 )
+from .term_definitions import has_nested_term_definitions, iter_term_texts
 
 IssueData = dict[str, str | None]
 
@@ -257,29 +259,38 @@ def check_term_name_special_chars(root: Element, ns: dict[str, str]) -> list[Iss
     """Warn about term definition names with FLAT-path-problematic characters."""
     issues: list[IssueData] = []
 
-    for el in root.iter():
-        tag = el.tag
-        if isinstance(tag, str):
-            local = tag.split("}")[-1] if "}" in tag else tag
-            if local == "items":
-                item_id = el.get("id", "")
-                if item_id == "text":
-                    for val in el:
-                        val_tag = val.tag
-                        if isinstance(val_tag, str):
-                            val_local = val_tag.split("}")[-1] if "}" in val_tag else val_tag
-                            if val_local == "value" and val.text:
-                                text = val.text.strip()
-                                if FLAT_PATH_SPECIAL_CHARS.search(text):
-                                    issues.append(
-                                        _make_issue(
-                                            SPECIAL_CHARS_IN_NAME,
-                                            f"Term name '{text}' contains characters "
-                                            "(/, \\, |, :) that complicate FLAT paths.",
-                                        )
-                                    )
+    for text in iter_term_texts(root):
+        if FLAT_PATH_SPECIAL_CHARS.search(text):
+            issues.append(
+                _make_issue(
+                    SPECIAL_CHARS_IN_NAME,
+                    f"Term name '{text}' contains characters "
+                    "(/, \\, |, :) that complicate FLAT paths.",
+                )
+            )
 
     return issues
+
+
+def check_nested_term_definitions(root: Element, ns: dict[str, str]) -> list[IssueData]:
+    """Warn about term definitions grouped by language (archetype style).
+
+    OPT 1.4 has one ``<term_definitions code="...">`` element per code. EHRBase 2.33 answers an
+    upload of the nested ``<term_definitions language="...">`` form with an opaque HTTP 500.
+    """
+    if not has_nested_term_definitions(root):
+        return []
+    return [
+        _make_issue(
+            NESTED_TERM_DEFINITIONS,
+            "term_definitions are grouped by language (archetype style). EHRBase 2.33 rejects "
+            "this form of an OPT with HTTP 500.",
+            suggestion=(
+                'Use one <term_definitions code="at0000"> element per code, without a language '
+                "attribute."
+            ),
+        )
+    ]
 
 
 _XSI_TYPE = "{http://www.w3.org/2001/XMLSchema-instance}type"
@@ -439,6 +450,7 @@ def run_structural_checks(root: Element, ns: dict[str, str]) -> list[IssueData]:
     issues.extend(check_description_details(root, ns))
     issues.extend(check_archetype_overuse(root, ns))
     issues.extend(check_term_name_special_chars(root, ns))
+    issues.extend(check_nested_term_definitions(root, ns))
     issues.extend(check_slot_filling_mismatch(root, ns))
     issues.extend(check_duplicate_constraint_names(root, ns))
     return issues
