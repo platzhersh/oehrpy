@@ -1,6 +1,25 @@
 # CHANGELOG
 
 
+## v0.18.3 (2026-12-04)
+
+### Bug Fixes
+
+- **validation**: Scope flat path term lookups to their archetype (#117)
+  ([#117](https://github.com/platzhersh/oehrpy/pull/117),
+  [`da6ded8`](https://github.com/platzhersh/oehrpy/commit/da6ded8ce46b5dc1a63f68f91e44a35f2fe6bd86))
+
+- **validation**: Scope terminology bindings to their own archetype (#115)
+  ([#115](https://github.com/platzhersh/oehrpy/pull/115),
+  [`8e2ceb8`](https://github.com/platzhersh/oehrpy/commit/8e2ceb8eb5daec4fd7b90ff89c3541f248eadb5b))
+
+### Build System
+
+- **deps-dev**: Bump glob from 13.0.6 to 13.0.7 in /vscode-extension (#116)
+  ([#116](https://github.com/platzhersh/oehrpy/pull/116),
+  [`915964a`](https://github.com/platzhersh/oehrpy/commit/915964a7f5bdd04f13e2324393836ec1318104dd))
+
+
 ## v0.18.2 (2026-12-04)
 
 ### Bug Fixes
