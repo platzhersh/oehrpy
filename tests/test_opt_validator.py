@@ -805,13 +805,13 @@ class TestOPTValidatorIntegration:
         assert result.warning_count == len(result.warnings)
 
     def test_parse_opt_with_validation(self) -> None:
-        """parse_opt with validate=True raises on real OPT with issues."""
+        """parse_opt with validate=True accepts the real OPT (warnings only)."""
         from oehrpy.templates import parse_opt
 
-        # The sample vital_signs.opt has validation issues (missing term defs etc.)
-        # so validate=True should raise
-        with pytest.raises(OPTValidationError):
-            parse_opt(self.sample_opt_path, validate=True)
+        # The sample vital_signs.opt only has warnings: bindings of nodes the
+        # template dropped are not orphans in a flattened OPT.
+        template = parse_opt(self.sample_opt_path, validate=True)
+        assert template.template_id
 
     def test_parse_opt_string_with_validation(self) -> None:
         """parse_opt from string with validate=True works."""
@@ -831,13 +831,11 @@ class TestOPTValidatorIntegration:
         assert exc_info.value.result.error_count > 0
 
     def test_generate_builder_with_validation(self) -> None:
-        """generate_builder_from_opt raises when validate=True and OPT has issues."""
+        """generate_builder_from_opt with validate=True works on a valid OPT."""
         from oehrpy.templates import generate_builder_from_opt
 
-        # The sample vital_signs.opt has validation issues,
-        # so explicit validate=True should raise
-        with pytest.raises(OPTValidationError):
-            generate_builder_from_opt(self.sample_opt_path, validate=True)
+        code = generate_builder_from_opt(self.sample_opt_path, validate=True)
+        assert "Builder" in code
 
     def test_generate_builder_validation_disabled(self) -> None:
         """generate_builder_from_opt skips validation by default."""
@@ -1064,3 +1062,54 @@ class TestRMTypeNames:
         )
         result = OPTValidator().validate_string(xml)
         assert any(i.code == issue_codes.INVALID_RM_TYPE for i in result.issues)
+
+
+def _flattened_opt(binding_code: str, with_term: bool) -> str:
+    """Template with one archetype root that has a dropped node's binding."""
+    term = (
+        '<term_definitions code="at0013"><items id="text"><value>Dropped</value></items>'
+        "</term_definitions>"
+        if with_term
+        else ""
+    )
+    return f"""\
+<?xml version="1.0" encoding="UTF-8"?>
+<template xmlns="http://schemas.openehr.org/v1">
+  <language><terminology_id><value>ISO_639-1</value></terminology_id>
+    <code_string>en</code_string></language>
+  <template_id><value>t</value></template_id>
+  <concept>t</concept>
+  <definition>
+    <rm_type_name>COMPOSITION</rm_type_name>
+    <occurrences><lower>1</lower><upper>1</upper></occurrences>
+    <node_id>at0000</node_id>
+    <archetype_id><value>openEHR-EHR-COMPOSITION.encounter.v1</value></archetype_id>
+    <children xsi:type="C_ARCHETYPE_ROOT" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+      <rm_type_name>OBSERVATION</rm_type_name>
+      <occurrences><lower>1</lower><upper>1</upper></occurrences>
+      <node_id>at0000</node_id>
+      <archetype_id><value>openEHR-EHR-OBSERVATION.x.v1</value></archetype_id>
+      <term_definitions code="at0000"><items id="text"><value>X</value></items></term_definitions>
+      {term}
+      <term_bindings terminology="SNOMED-CT">
+        <items code="{binding_code}"><value>
+          <terminology_id><value>SNOMED-CT</value></terminology_id>
+          <code_string>1</code_string></value></items>
+      </term_bindings>
+    </children>
+  </definition>
+  <ontology>
+    <term_definitions code="at0000"><items id="text"><value>T</value></items></term_definitions>
+  </ontology>
+</template>
+"""
+
+
+class TestFlattenedTerminologyBindings:
+    def test_binding_for_dropped_node_with_term_is_not_an_orphan(self) -> None:
+        result = OPTValidator().validate_string(_flattened_opt("at0013", with_term=True))
+        assert not any(i.code == issue_codes.ORPHAN_TERMINOLOGY_BINDING for i in result.issues)
+
+    def test_binding_without_node_or_term_is_still_an_orphan(self) -> None:
+        result = OPTValidator().validate_string(_flattened_opt("at0013", with_term=False))
+        assert any(i.code == issue_codes.ORPHAN_TERMINOLOGY_BINDING for i in result.issues)

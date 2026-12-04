@@ -76,28 +76,47 @@ def _collect_node_ids(element: Element) -> set[str]:
     return node_ids
 
 
-def _collect_terminology_bindings(
-    root: Element,
-) -> list[tuple[str, str]]:
-    """Collect terminology bindings as (code, terminology_id) pairs."""
+def _local_name(el: Element) -> str:
+    tag = el.tag
+    if not isinstance(tag, str):
+        return ""
+    return tag.split("}")[-1] if "}" in tag else tag
+
+
+def _bindings_of(owner: Element) -> list[tuple[str, str]]:
+    """Return (code, terminology) pairs from term_bindings directly under owner."""
     bindings: list[tuple[str, str]] = []
-
-    for el in root.iter():
-        tag = el.tag
-        if isinstance(tag, str):
-            local = tag.split("}")[-1] if "}" in tag else tag
-            if local == "term_bindings":
-                terminology = el.get("terminology", "")
-                for item in el:
-                    item_tag = item.tag
-                    if isinstance(item_tag, str):
-                        item_local = item_tag.split("}")[-1] if "}" in item_tag else item_tag
-                        if item_local == "items":
-                            code = item.get("code", "")
-                            if code:
-                                bindings.append((code, terminology))
-
+    for child in owner:
+        if _local_name(child) != "term_bindings":
+            continue
+        terminology = child.get("terminology", "")
+        for item in child:
+            if _local_name(item) == "items":
+                code = item.get("code", "")
+                if code:
+                    bindings.append((code, terminology))
     return bindings
+
+
+def _own_node_ids(owner: Element) -> set[str]:
+    """Node IDs of an archetype's own subtree.
+
+    Does not descend into nested archetype roots (elements that carry their
+    own term_bindings), because at-codes repeat across archetypes.
+    """
+    node_ids: set[str] = set()
+    stack = list(owner)
+    while stack:
+        el = stack.pop()
+        name = _local_name(el)
+        if name == "term_bindings" or name == "term_definitions":
+            continue
+        if any(_local_name(c) == "term_bindings" for c in el):
+            continue  # nested archetype root: own scope
+        if name == "node_id" and el.text and el.text.strip():
+            node_ids.add(el.text.strip())
+        stack.extend(el)
+    return node_ids
 
 
 def check_ontology_completeness(
@@ -167,46 +186,71 @@ def check_terminology_bindings(
     if definition is None:
         return issues
 
-    node_ids = _collect_node_ids(definition)
-    bindings = _collect_terminology_bindings(root)
     available = _collect_terminologies_available(root)
+
+    # Each scope: (bindings, node ids bindings must resolve against,
+    # codes that have a term definition in the same scope).
+    # Template level: the whole definition tree. Flattened archetype roots:
+    # only their own subtree. A flattened OPT keeps the full archetype
+    # ontology (terms and bindings) even for nodes the template excluded, so
+    # a binding whose node is gone is only an error if it also has no term.
+    scopes: list[tuple[list[tuple[str, str]], set[str], set[str] | None]] = [
+        (_bindings_of(root), _collect_node_ids(definition), None)
+    ]
+    ontology = _find_child(root, "ontology")
+    if ontology is not None:
+        scopes.append((_bindings_of(ontology), _collect_node_ids(definition), None))
+    for el in definition.iter():
+        if any(_local_name(c) == "term_bindings" for c in el):
+            scopes.append(
+                (
+                    _bindings_of(el),
+                    _own_node_ids(el),
+                    set(collect_term_definitions(el)),
+                )
+            )
 
     # Track which terminology IDs we've already flagged to avoid duplicates
     flagged_terminologies: set[str] = set()
 
-    for code, terminology in bindings:
-        if code.startswith("at") and code not in node_ids:
-            issues.append(
-                _make_issue(
-                    ORPHAN_TERMINOLOGY_BINDING,
-                    f"Terminology binding for '{code}' (terminology: {terminology}) "
-                    "references a node_id not present in the definition tree.",
-                    node_id=code,
-                    suggestion=(
-                        f"Remove the orphan binding for '{code}' or add "
-                        "the corresponding node to the definition."
-                    ),
+    for bindings, node_ids, local_terms in scopes:
+        for code, terminology in bindings:
+            if (
+                code.startswith("at")
+                and code not in node_ids
+                and (local_terms is None or code not in local_terms)
+            ):
+                issues.append(
+                    _make_issue(
+                        ORPHAN_TERMINOLOGY_BINDING,
+                        f"Terminology binding for '{code}' (terminology: {terminology}) "
+                        "references a node_id not present in the definition tree.",
+                        node_id=code,
+                        suggestion=(
+                            f"Remove the orphan binding for '{code}' or add "
+                            "the corresponding node to the definition."
+                        ),
+                    )
                 )
-            )
 
-        if (
-            available
-            and terminology
-            and terminology not in available
-            and terminology not in flagged_terminologies
-        ):
-            flagged_terminologies.add(terminology)
-            issues.append(
-                _make_issue(
-                    UNKNOWN_TERMINOLOGY_ID,
-                    f"Terminology binding references '{terminology}' which is not "
-                    "declared in terminologies_available.",
-                    suggestion=(
-                        f"Add '{terminology}' to <terminologies_available> "
-                        "or correct the terminology attribute."
-                    ),
+            if (
+                available
+                and terminology
+                and terminology not in available
+                and terminology not in flagged_terminologies
+            ):
+                flagged_terminologies.add(terminology)
+                issues.append(
+                    _make_issue(
+                        UNKNOWN_TERMINOLOGY_ID,
+                        f"Terminology binding references '{terminology}' which is not "
+                        "declared in terminologies_available.",
+                        suggestion=(
+                            f"Add '{terminology}' to <terminologies_available> "
+                            "or correct the terminology attribute."
+                        ),
+                    )
                 )
-            )
 
     return issues
 
