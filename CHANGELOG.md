@@ -1,6 +1,25 @@
 # CHANGELOG
 
 
+## v0.18.2 (2026-12-04)
+
+### Bug Fixes
+
+- **validation**: Accept abstract RM classes as rm_type_name (#114)
+  ([#114](https://github.com/platzhersh/oehrpy/pull/114),
+  [`6c9c992`](https://github.com/platzhersh/oehrpy/commit/6c9c992d8aa900615ccca5b9beb666bff5de3f2b))
+
+- **validation**: Read standard per-code term_definitions in OPTs (#113)
+  ([#113](https://github.com/platzhersh/oehrpy/pull/113),
+  [`d204e29`](https://github.com/platzhersh/oehrpy/commit/d204e29fbd53e4b6157aa3391abc86e3e7d48256))
+
+### Build System
+
+- **deps-dev**: Bump cross-spawn from 7.0.6 to 7.1.2 in /vscode-extension (#112)
+  ([#112](https://github.com/platzhersh/oehrpy/pull/112),
+  [`010907c`](https://github.com/platzhersh/oehrpy/commit/010907c0c063221941413f192e1e5cd2cbf07bd5))
+
+
 ## v0.18.1 (2026-12-04)
 
 ### Bug Fixes
