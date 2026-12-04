@@ -31,6 +31,49 @@ def get_known_rm_types() -> frozenset[str]:
 # Cache the set at module level for performance
 KNOWN_RM_TYPES: frozenset[str] = get_known_rm_types()
 
+# Primitive types that appear as rm_type_name of C_PRIMITIVE_OBJECT nodes in
+# OPT 1.4 (e.g. DV_BOOLEAN.value -> BOOLEAN). They are not generated as RM
+# classes but are valid in templates.
+PRIMITIVE_RM_TYPES: frozenset[str] = frozenset(
+    {
+        "BOOLEAN",
+        "INTEGER",
+        "INTEGER64",
+        "REAL",
+        "DOUBLE",
+        "STRING",
+        "CHARACTER",
+        "OCTET",
+        "URI",
+        "ISO8601_DATE",
+        "ISO8601_TIME",
+        "ISO8601_DATE_TIME",
+        "ISO8601_DURATION",
+        "DATE",
+        "TIME",
+        "DATE_TIME",
+        "DURATION",
+    }
+)
+
+
+def is_known_rm_type(rm_type: str) -> bool:
+    """Return True if ``rm_type`` is a valid rm_type_name in an OPT.
+
+    Accepts RM classes, primitive types and generic types such as
+    ``DV_INTERVAL<DV_QUANTITY>``, whose base and parameters must be known.
+    """
+    rm_type = rm_type.strip()
+    if rm_type in KNOWN_RM_TYPES or rm_type in PRIMITIVE_RM_TYPES:
+        return True
+    if rm_type.endswith(">") and "<" in rm_type:
+        base, _, params = rm_type[:-1].partition("<")
+        parts = [p.strip() for p in params.split(",")]
+        return (
+            is_known_rm_type(base) and bool(parts) and all(p and is_known_rm_type(p) for p in parts)
+        )
+    return False
+
 
 def suggest_rm_type(invalid_type: str) -> str | None:
     """Suggest a correct RM type name for a misspelled one.

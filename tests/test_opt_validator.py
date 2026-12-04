@@ -935,3 +935,78 @@ class TestRMTypeRegistry:
         suggestion = suggest_rm_type("DV_CODED_QUANTITY")
         assert suggestion is not None
         assert suggestion in ("DV_QUANTITY", "DV_CODED_TEXT")
+
+
+def _nested_opt(depth: int, leaf_children: str = "") -> str:
+    """Build an OPT whose definition nests ``depth`` CLUSTER levels."""
+    inner = leaf_children
+    for i in range(depth, 0, -1):
+        inner = (
+            "<attributes><rm_attribute_name>items</rm_attribute_name>"
+            f"<children><rm_type_name>CLUSTER</rm_type_name><node_id>at{i:04d}</node_id>"
+            f"{inner}</children></attributes>"
+        )
+    return f"""\
+<?xml version='1.0' encoding='utf-8'?>
+<template xmlns="http://schemas.openehr.org/v1"
+          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <language>
+    <terminology_id><value>ISO_639-1</value></terminology_id>
+    <code_string>en</code_string>
+  </language>
+  <template_id><value>deep</value></template_id>
+  <concept>deep</concept>
+  <definition>
+    <rm_type_name>COMPOSITION</rm_type_name>
+    <node_id>at0000</node_id>
+    <archetype_id><value>openEHR-EHR-COMPOSITION.deep.v1</value></archetype_id>
+    {inner}
+  </definition>
+</template>"""
+
+
+class TestDeepTemplates:
+    """Regression tests for validator performance on deeply nested OPTs."""
+
+    def test_deep_nesting_completes_quickly(self) -> None:
+        """Validation time must not grow exponentially with depth."""
+        import time
+
+        start = time.perf_counter()
+        OPTValidator().validate_string(_nested_opt(40))
+        assert time.perf_counter() - start < 2.0
+
+    def test_flat_path_collision_between_siblings(self) -> None:
+        """Two sibling children with the same name produce a collision warning."""
+        leaf = (
+            "<attributes><rm_attribute_name>items</rm_attribute_name>"
+            "<children><rm_type_name>ELEMENT</rm_type_name><node_id>at0100</node_id>"
+            "<name><value>Dose</value></name></children>"
+            "<children><rm_type_name>ELEMENT</rm_type_name><node_id>at0101</node_id>"
+            "<name><value>dose</value></name></children>"
+            "</attributes>"
+        )
+        result = OPTValidator().validate_string(_nested_opt(3, leaf))
+        collisions = [i for i in result.issues if i.code == issue_codes.FLAT_PATH_COLLISION]
+        assert len(collisions) == 1
+        assert "at0100" in collisions[0].message
+        assert "at0101" in collisions[0].message
+
+
+class TestRMTypeNames:
+    """rm_type_name values that are valid in OPTs but are not RM classes."""
+
+    @pytest.mark.parametrize(
+        "rm_type",
+        ["BOOLEAN", "INTEGER", "STRING", "DV_INTERVAL<DV_QUANTITY>", "DV_INTERVAL<DV_TIME>"],
+    )
+    def test_primitive_and_generic_types_accepted(self, rm_type: str) -> None:
+        from oehrpy.validation.opt.rm_types import is_known_rm_type
+
+        assert is_known_rm_type(rm_type)
+
+    @pytest.mark.parametrize("rm_type", ["DV_FOO", "DV_INTERVAL<DV_FOO>", "DV_INTERVAL<>"])
+    def test_unknown_types_rejected(self, rm_type: str) -> None:
+        from oehrpy.validation.opt.rm_types import is_known_rm_type
+
+        assert not is_known_rm_type(rm_type)
