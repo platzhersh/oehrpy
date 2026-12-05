@@ -52,3 +52,46 @@
 .ce-hl .xml-comment { color: var(--text-dim); font-style: italic; }
 .ce-hl .xml-meta { color: #c4b5fd; }
 .ce-wrap > textarea.ce-input::placeholder { -webkit-text-fill-color: var(--text-dim); color: var(--text-dim); }
+
+/* Line-number gutter (attach(..., { lineNumbers: true })) */
+.ce-has-gutter { --ce-gutter: calc((var(--ce-digits, 2) + 1) * 1ch + 10px); }
+.ce-gutter {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: var(--ce-gutter);
+  overflow: hidden;
+  border-right: 1px solid var(--border);
+  color: var(--text-dim);
+  text-align: right;
+  user-select: none;
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+}
+.ce-gutter-nums {
+  white-space: pre;
+  padding-right: 8px;
+  /* Room for the textarea's horizontal scrollbar so the last numbers can scroll in. */
+  padding-bottom: 40px;
+  opacity: 0.7;
+}
+.ce-has-gutter > .ce-hl,
+.ce-has-gutter > textarea.ce-input {
+  left: var(--ce-gutter);
+  width: auto;
+  right: 0;
+}
+.ce-line-band {
+  position: absolute;
+  left: 0;
+  right: 0;
+  pointer-events: none;
+  background: rgba(251, 191, 36, 0.12);
+  box-shadow: inset 3px 0 0 #fbbf24;
+}
+.ce-line-band.flash { animation: ce-flash 1s ease-out; }
+@keyframes ce-flash {
+  from { background: rgba(251, 191, 36, 0.4); }
+  to { background: rgba(251, 191, 36, 0.12); }
+}
