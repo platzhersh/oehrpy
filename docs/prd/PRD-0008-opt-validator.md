@@ -384,12 +384,13 @@ All validation issues use namespaced codes for programmatic handling:
 | `XML_WRONG_NAMESPACE` | A | Error | Root element has wrong namespace |
 | `XML_ENCODING_ISSUE` | A | Error | Invalid characters in text nodes |
 | `MISSING_TEMPLATE_ID` | A | Error | `template_id/value` absent or empty |
-| `INVALID_TEMPLATE_ID_FORMAT` | A | Error | Template ID contains invalid characters |
+| `INVALID_TEMPLATE_ID_FORMAT` | A | Error | Template ID contains characters other than letters, digits (any script), space, `.`, `_`, `-` |
 | `MISSING_CONCEPT` | A | Error | `concept` element absent or empty |
+| `MISSING_DEFINITION` | A | Error | `definition` element absent |
 | `MISSING_LANGUAGE` | A | Error | `language` element absent |
 | `INVALID_LANGUAGE_CODE` | A | Error | Not a valid ISO 639-1 code |
 | `INVALID_ROOT_RM_TYPE` | A | Error | Root `rm_type_name` is not `COMPOSITION` |
-| `INVALID_ARCHETYPE_ID_FORMAT` | A | Error | Archetype ID does not match required pattern |
+| `INVALID_ARCHETYPE_ID_FORMAT` | A | Error | An `archetype_id/value` does not match the required pattern (reported once per ID) |
 | `DUPLICATE_NODE_ID` | A | Error | Sibling nodes share a `node_id` and either conflict on RM type or have no name constraint that tells them apart (renamed clones are valid) |
 | `INVALID_RM_TYPE` | A | Error | `rm_type_name` not in RM 1.1.0 type registry |
 | `INVALID_OCCURRENCES` | A | Error | Occurrences `min > max` or negative values |

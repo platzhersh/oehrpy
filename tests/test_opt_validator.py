@@ -183,6 +183,32 @@ class TestXMLWellFormedness:
         result = validator.validate_string(xml)
         assert any(i.code == issue_codes.INVALID_TEMPLATE_ID_FORMAT for i in result.issues)
 
+    def test_non_ascii_template_id_is_accepted(self) -> None:
+        """EHRBase accepts template IDs such as 'Körpergröße'."""
+        xml = _make_opt(template_id="Körpergröße Stationärer Versorgungsfall.v1")
+        result = OPTValidator().validate_string(xml)
+        assert not any(i.code == issue_codes.INVALID_TEMPLATE_ID_FORMAT for i in result.issues)
+
+    def test_template_id_that_looks_like_an_archetype_id_is_not_flagged(self) -> None:
+        """Only archetype_id/value is checked against the archetype ID format."""
+        xml = _make_opt(template_id="conformance-ehrbase.de.v0")
+        result = OPTValidator().validate_string(xml)
+        assert not any(i.code == issue_codes.INVALID_ARCHETYPE_ID_FORMAT for i in result.issues)
+
+    def test_bad_archetype_id_is_reported_once(self) -> None:
+        xml = _make_opt(archetype_id="openEHR-EHR-COMPOSITION.Bad Name.v1")
+        result = OPTValidator().validate_string(xml)
+        codes = [i.code for i in result.issues]
+        assert codes.count(issue_codes.INVALID_ARCHETYPE_ID_FORMAT) == 1
+
+    def test_missing_definition(self) -> None:
+        """An OPT without <definition> is an error (EHRBase rejects it)."""
+        start = MINIMAL_VALID_OPT.index("<definition>")
+        end = MINIMAL_VALID_OPT.index("</definition>") + len("</definition>")
+        result = OPTValidator().validate_string(MINIMAL_VALID_OPT[:start] + MINIMAL_VALID_OPT[end:])
+        assert not result.is_valid
+        assert any(i.code == issue_codes.MISSING_DEFINITION for i in result.issues)
+
     def test_missing_concept(self) -> None:
         """Missing concept element is an error."""
         xml = MINIMAL_VALID_OPT.replace(
