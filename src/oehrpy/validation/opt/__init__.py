@@ -29,6 +29,7 @@ from .flat_impact import run_flat_impact_checks
 from .semantic_checks import run_semantic_checks
 from .structural_checks import run_structural_checks
 from .xml_checks import OPT_NAMESPACE, run_xml_checks
+from .xsd_check import check_xsd
 
 
 @dataclass
@@ -119,6 +120,9 @@ class OPTValidator:
     - Category C: Structural warnings
     - Category D: FLAT path impact analysis (info/warnings)
 
+    It also validates against the OPT 1.4 XML schema (``XSD_VIOLATION``
+    warnings) when ``lxml`` is installed; pass ``check_xsd=False`` to skip it.
+
     Example:
         >>> validator = OPTValidator()
         >>> result = validator.validate_file("template.opt")
@@ -126,7 +130,13 @@ class OPTValidator:
         True
     """
 
-    def __init__(self) -> None:
+    def __init__(self, check_xsd: bool = True) -> None:
+        """Create a validator.
+
+        Args:
+            check_xsd: Validate against the OPT 1.4 XSD (needs ``lxml``).
+        """
+        self._check_xsd = check_xsd
         self._ns = {
             "opt": OPT_NAMESPACE,
             "xsi": "http://www.w3.org/2001/XMLSchema-instance",
@@ -227,6 +237,8 @@ class OPTValidator:
         raw_issues: list[dict[str, str | None]] = []
 
         raw_issues.extend(run_xml_checks(root, ns, xml_bytes))
+        if self._check_xsd and xml_bytes is not None:
+            raw_issues.extend(check_xsd(xml_bytes))
         raw_issues.extend(run_semantic_checks(root, ns, language))
         raw_issues.extend(run_structural_checks(root, ns))
         raw_issues.extend(run_flat_impact_checks(root, ns, language))

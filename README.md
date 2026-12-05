@@ -206,6 +206,9 @@ for w in result.warnings:
 | Semantic integrity | Error | Missing term definitions, orphan terminology bindings |
 | Structural | Warning | Draft lifecycle, v0 archetypes, prohibited nodes, unconstrained slots |
 | FLAT path impact | Info | Renamed nodes, path collisions, special characters in concept |
+| XML schema | Warning | Elements that don't match the official OPT 1.4 XSD, e.g. vendor-only elements |
+
+The XML schema check needs `lxml`. Install it with `pip install "oehrpy[xsd]"`; without it the check is skipped with a single info message. Pass `OPTValidator(check_xsd=False)` to turn it off.
 
 **Command-line tool:**
 ```bash

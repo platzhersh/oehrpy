@@ -393,6 +393,8 @@ All validation issues use namespaced codes for programmatic handling:
 | `DUPLICATE_NODE_ID` | A | Error | Duplicate `node_id` within archetype scope |
 | `INVALID_RM_TYPE` | A | Error | `rm_type_name` not in RM 1.1.0 type registry |
 | `INVALID_OCCURRENCES` | A | Error | Occurrences `min > max` or negative values |
+| `XSD_VIOLATION` | A | Warning | Template does not match the official OPT 1.4 XSD (needs `lxml`, `pip install oehrpy[xsd]`) |
+| `XSD_CHECK_UNAVAILABLE` | A | Info | XSD check skipped because `lxml` is not installed |
 | `MISSING_TERM_DEF` | B | Error | `node_id` has no ontology term definition |
 | `ORPHAN_TERMINOLOGY_BINDING` | B | Error | Binding references non-existent `node_id` |
 | `MANDATORY_NODE_NO_NAME` | B | Error | Required node (min>=1) has no resolvable name |
