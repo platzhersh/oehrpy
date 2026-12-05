@@ -21,6 +21,7 @@ here; :func:`has_nested_term_definitions` lets a check warn about the nested one
 from __future__ import annotations
 
 from collections.abc import Iterator
+from typing import NamedTuple
 from xml.etree.ElementTree import Element
 
 
@@ -68,20 +69,101 @@ def collect_term_definitions(root: Element, language: str = "en") -> dict[str, s
     return dict(iter_terms(root, language))
 
 
-def iter_term_texts(root: Element) -> Iterator[str]:
-    """Yield the text of every term in any language and either form."""
-    for el in root.iter():
-        if _local(el.tag) == "term_definitions":
-            if el.get("code"):
-                text = _term_text(el)
+class TermText(NamedTuple):
+    """A term's text with the archetype, at-code and XML location it belongs to."""
+
+    text: str
+    code: str | None
+    archetype_id: str | None
+    xpath: str
+
+
+def _archetype_id_of(element: Element) -> str | None:
+    """The ``archetype_id/value`` declared directly on ``element``, if any."""
+    for child in element:
+        if _local(child.tag) != "archetype_id":
+            continue
+        for val in child:
+            if _local(val.tag) == "value" and val.text and val.text.strip():
+                return val.text.strip()
+    return None
+
+
+def _xpath_step(element: Element, siblings: list[Element]) -> str:
+    """One XPath step for ``element`` among its parent's ``siblings``, namespace-free.
+
+    Term elements are addressed by their ``code`` (or nested-form ``language``) attribute;
+    other elements get a 1-based position only when their tag repeats among the siblings.
+    """
+    tag = _local(element.tag)
+    for attr in ("code", "language"):
+        value = element.get(attr)
+        if tag in ("term_definitions", "items") and value:
+            return f"{tag}[@{attr}='{value}']"
+    same = [sib for sib in siblings if _local(sib.tag) == tag]
+    if len(same) > 1:
+        return f"{tag}[{same.index(element) + 1}]"
+    return tag
+
+
+def _join(path: str, step: str) -> str:
+    return f"{path}/{step}" if path else step
+
+
+def iter_term_texts_in_context(root: Element) -> Iterator[TermText]:
+    """Yield every term text in any language and either form, with its code, archetype and xpath.
+
+    A term belongs to the nearest enclosing archetype root (the element that declares an
+    ``archetype_id``). Terms outside any archetype root, such as a template-level ``ontology``,
+    belong to the root archetype of the ``definition``.
+
+    The xpath points at the term element (``term_definitions`` in the standard form, its
+    ``items`` child in the nested form). Inside an archetype root it is relative to that root,
+    e.g. ``term_definitions[@code='at0012']``: absolute paths through deeply nested templates
+    are too long to read, and the archetype id already says which root. Outside any archetype
+    root it is absolute, e.g. ``/template/ontology/term_definitions[@code='at0000']``.
+    """
+    default_archetype: str | None = None
+    for child in root:
+        if _local(child.tag) == "definition":
+            default_archetype = _archetype_id_of(child)
+            break
+
+    # Iterative walk in document order: OPTs can be deeply nested.
+    stack: list[tuple[Element, str | None, str]] = [
+        (root, default_archetype, "/" + _local(root.tag))
+    ]
+    while stack:
+        element, archetype, path = stack.pop()
+        own_archetype = _archetype_id_of(element)
+        if own_archetype:
+            archetype = own_archetype
+            path = ""  # paths below an archetype root are relative to it
+        children = [child for child in element if isinstance(child.tag, str)]
+        if _local(element.tag) == "term_definitions":
+            code = element.get("code")
+            if code:
+                text = _term_text(element)
                 if text:
-                    yield text
+                    yield TermText(text, code, archetype, path)
             else:
-                for item in el:
+                for item in children:
                     if _local(item.tag) == "items":
                         text = _term_text(item)
                         if text:
-                            yield text
+                            item_path = _join(path, _xpath_step(item, children))
+                            yield TermText(text, item.get("code"), archetype, item_path)
+            continue
+        stack.extend(
+            (child, archetype, _join(path, _xpath_step(child, children)))
+            for child in reversed(children)
+        )
+
+
+def iter_term_texts(root: Element) -> Iterator[str]:
+    """Yield the text of every term in any language and either form."""
+    for term in iter_term_texts_in_context(root):
+        yield term.text
 
 
 def has_nested_term_definitions(root: Element) -> bool:

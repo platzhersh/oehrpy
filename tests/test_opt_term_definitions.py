@@ -15,6 +15,7 @@ from oehrpy.validation.opt.term_definitions import (
     collect_term_definitions,
     has_nested_term_definitions,
     iter_term_texts,
+    iter_term_texts_in_context,
 )
 
 PREFIX = """\
@@ -156,3 +157,96 @@ class TestValidatorReadsStandardForm:
     def test_special_characters_are_found_in_standard_form_names(self) -> None:
         xml = PREFIX + STANDARD_ONTOLOGY.replace("Encounter</items>", "Date/time</items>", 1)
         assert issue_codes.SPECIAL_CHARS_IN_NAME in _codes(xml)
+
+
+TWO_ARCHETYPES_SAME_NAME = """\
+<?xml version="1.0" encoding="UTF-8"?>
+<template xmlns="http://schemas.openehr.org/v1"
+          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <template_id><value>Test Template.v1</value></template_id>
+  <concept>test_template</concept>
+  <definition>
+    <rm_type_name>COMPOSITION</rm_type_name>
+    <node_id>at0000</node_id>
+    <archetype_id><value>openEHR-EHR-COMPOSITION.encounter.v1</value></archetype_id>
+    <attributes xsi:type="C_MULTIPLE_ATTRIBUTE">
+      <rm_attribute_name>content</rm_attribute_name>
+      <children xsi:type="C_ARCHETYPE_ROOT">
+        <rm_type_name>INSTRUCTION</rm_type_name>
+        <node_id>at0000</node_id>
+        <archetype_id><value>openEHR-EHR-INSTRUCTION.medication_order.v3</value></archetype_id>
+        <term_definitions code="at0012">
+          <items id="text">Order start date/time</items>
+        </term_definitions>
+      </children>
+      <children xsi:type="C_ARCHETYPE_ROOT">
+        <rm_type_name>CLUSTER</rm_type_name>
+        <node_id>at0000</node_id>
+        <archetype_id><value>openEHR-EHR-CLUSTER.therapeutic_direction.v1</value></archetype_id>
+        <term_definitions language="en">
+          <items code="at0178"><items id="text">Order start date/time</items></items>
+        </term_definitions>
+      </children>
+    </attributes>
+    <term_definitions code="at0000">
+      <items id="text">Encounter</items>
+    </term_definitions>
+  </definition>
+</template>
+"""
+
+
+class TestTermContext:
+    def test_terms_carry_their_archetype_and_code(self) -> None:
+        terms = list(iter_term_texts_in_context(fromstring(TWO_ARCHETYPES_SAME_NAME)))
+        assert [(t.text, t.code, t.archetype_id) for t in terms] == [
+            (
+                "Order start date/time",
+                "at0012",
+                "openEHR-EHR-INSTRUCTION.medication_order.v3",
+            ),
+            (
+                "Order start date/time",
+                "at0178",
+                "openEHR-EHR-CLUSTER.therapeutic_direction.v1",
+            ),
+            ("Encounter", "at0000", "openEHR-EHR-COMPOSITION.encounter.v1"),
+        ]
+        # Relative to the archetype root that declares the term.
+        assert [t.xpath for t in terms] == [
+            "term_definitions[@code='at0012']",
+            "term_definitions[@language='en']/items[@code='at0178']",
+            "term_definitions[@code='at0000']",
+        ]
+
+    def test_xpaths_resolve_within_their_archetype_root(self) -> None:
+        root = fromstring(TWO_ARCHETYPES_SAME_NAME)
+        ns = "{http://schemas.openehr.org/v1}"
+        archetype_roots = {
+            el.findtext(f"{ns}archetype_id/{ns}value"): el
+            for el in root.iter()
+            if el.find(f"{ns}archetype_id") is not None
+        }
+        for term in iter_term_texts_in_context(root):
+            base = archetype_roots[term.archetype_id]
+            path = "/".join(ns + step for step in term.xpath.split("/"))
+            assert len(base.findall(path)) == 1, term.xpath
+
+    def test_xpath_outside_an_archetype_root_is_absolute(self) -> None:
+        terms = list(iter_term_texts_in_context(fromstring(PREFIX + STANDARD_ONTOLOGY)))
+        assert [t.xpath for t in terms] == ["/template/ontology/term_definitions[@code='at0000']"]
+
+    def test_template_level_ontology_belongs_to_the_root_archetype(self) -> None:
+        terms = list(iter_term_texts_in_context(fromstring(PREFIX + NESTED_ONTOLOGY)))
+        assert [(t.text, t.code, t.archetype_id) for t in terms] == [
+            ("Encounter", "at0000", "openEHR-EHR-COMPOSITION.encounter.v1")
+        ]
+
+    def test_special_chars_warnings_are_distinguishable(self) -> None:
+        result = OPTValidator().validate_string(TWO_ARCHETYPES_SAME_NAME)
+        warnings = [i for i in result.issues if i.code == issue_codes.SPECIAL_CHARS_IN_NAME]
+        assert {(w.archetype_id, w.node_id) for w in warnings} == {
+            ("openEHR-EHR-INSTRUCTION.medication_order.v3", "at0012"),
+            ("openEHR-EHR-CLUSTER.therapeutic_direction.v1", "at0178"),
+        }
+        assert all(w.xpath and w.xpath.startswith("term_definitions") for w in warnings)

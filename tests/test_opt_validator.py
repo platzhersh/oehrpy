@@ -666,6 +666,18 @@ class TestStructuralWarnings:
         result = validator.validate_string(xml)
         assert any(i.code == issue_codes.CONCEPT_SPECIAL_CHARS for i in result.issues)
 
+    def test_concept_special_chars_reported_once_with_flat_prefix(self) -> None:
+        """The concept warning is not repeated as a flat_impact info and names the FLAT prefix."""
+        xml = _make_opt(concept="Open CIS - Medication List.v1")
+        result = OPTValidator().validate_string(xml)
+        concept_issues = [i for i in result.issues if i.code == issue_codes.CONCEPT_SPECIAL_CHARS]
+        assert len(concept_issues) == 1
+        issue = concept_issues[0]
+        assert issue.severity == "warning"
+        assert issue.category == "structural"
+        assert issue.xpath == "/template/concept"
+        assert "maps to FLAT prefix 'open_cis_medication_list_v1'" in issue.message
+
     def test_unstable_archetype_version(self) -> None:
         """v0 archetype reference triggers a warning."""
         xml = _make_opt(archetype_id="openEHR-EHR-COMPOSITION.encounter.v0")
@@ -682,13 +694,14 @@ class TestStructuralWarnings:
 class TestFlatPathImpact:
     """Tests for Category D FLAT path impact analysis."""
 
-    def test_concept_path_analysis(self) -> None:
-        """Concept with special chars gets a FLAT path impact note."""
+    def test_concept_path_not_repeated_as_flat_impact(self) -> None:
+        """The concept's FLAT prefix is reported by the structural warning only."""
         xml = _make_opt(concept="IDCR - Adverse Reaction List.v1")
-        validator = OPTValidator()
-        result = validator.validate_string(xml)
-        flat_issues = [i for i in result.issues if i.category == "flat_impact"]
-        assert len(flat_issues) > 0
+        result = OPTValidator().validate_string(xml)
+        assert not any(
+            i.category == "flat_impact" and i.code == issue_codes.CONCEPT_SPECIAL_CHARS
+            for i in result.issues
+        )
 
     def test_renamed_node_detection(self) -> None:
         """Node with template name override is detected."""
