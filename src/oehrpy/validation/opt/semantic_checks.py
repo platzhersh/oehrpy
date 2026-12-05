@@ -6,16 +6,19 @@ and mandatory node name coverage.
 
 from __future__ import annotations
 
+import re
 from typing import Literal
 from xml.etree.ElementTree import Element
 
 from .issue_codes import (
     MANDATORY_NODE_NO_NAME,
+    MISSING_CODE_LIST_TERM,
     MISSING_TERM_DEF,
     ORPHAN_TERMINOLOGY_BINDING,
     UNKNOWN_TERMINOLOGY_ID,
+    UNRESOLVED_INTERNAL_REF,
 )
-from .term_definitions import collect_term_definitions
+from .term_definitions import build_term_scopes, collect_term_definitions
 
 IssueData = dict[str, str | None]
 
@@ -324,6 +327,184 @@ def check_mandatory_node_names(
     return issues
 
 
+_XSI_TYPE = "{http://www.w3.org/2001/XMLSchema-instance}type"
+
+
+def _xsi_type(el: Element) -> str:
+    return el.get(_XSI_TYPE, "").split(":")[-1]
+
+
+def _child_text(element: Element, tag: str) -> str | None:
+    for child in element:
+        if _local_name(child) == tag and child.text and child.text.strip():
+            return child.text.strip()
+    return None
+
+
+def _archetype_id_of(element: Element) -> str | None:
+    for child in element:
+        if _local_name(child) == "archetype_id":
+            return _child_text(child, "value")
+    return None
+
+
+def _parent_map(definition: Element) -> dict[Element, Element]:
+    return {child: parent for parent in definition.iter() for child in parent}
+
+
+def _archetype_root_of(element: Element, parents: dict[Element, Element]) -> Element | None:
+    current: Element | None = element
+    while current is not None:
+        if _archetype_id_of(current) is not None:
+            return current
+        current = parents.get(current)
+    return None
+
+
+def check_code_list_terms(
+    root: Element,
+    ns: dict[str, str],
+    language: str = "en",
+) -> list[IssueData]:
+    """Check that local at-codes in C_CODE_PHRASE code lists are defined.
+
+    A coded text constrained to ``local::at0012`` needs ``at0012`` in the term
+    definitions of its archetype; otherwise a CDR cannot resolve the value's
+    text and EHRBase rejects or mislabels the data.
+    """
+    issues: list[IssueData] = []
+
+    definition = _find_child(root, "definition")
+    if definition is None:
+        return issues
+    scopes = build_term_scopes(root, definition, language)
+    parents = _parent_map(definition)
+
+    for el in definition.iter():
+        if _xsi_type(el) != "C_CODE_PHRASE":
+            continue
+        terminology = None
+        for child in el:
+            if _local_name(child) == "terminology_id":
+                terminology = _child_text(child, "value")
+        if terminology != "local":
+            continue
+        terms = scopes.get(el, {})
+        for child in el:
+            if _local_name(child) != "code_list" or not child.text:
+                continue
+            code = child.text.strip()
+            if not code.startswith("at") or code in terms:
+                continue
+            arch_root = _archetype_root_of(el, parents)
+            arch_id = _archetype_id_of(arch_root) if arch_root is not None else None
+            issues.append(
+                _make_issue(
+                    MISSING_CODE_LIST_TERM,
+                    f"Code list entry 'local::{code}' has no term definition in "
+                    f"language '{language}'.",
+                    node_id=code,
+                    archetype_id=arch_id,
+                    suggestion=f"Add a term definition for '{code}' to the archetype, "
+                    "or remove it from the code list.",
+                )
+            )
+
+    return issues
+
+
+# One path segment: ``attr`` or ``attr[predicate]``.
+_PATH_SEGMENT = re.compile(r"([a-z_][a-z0-9_]*)(?:\[([^\]]*)\])?")
+
+
+def _path_segments(path: str) -> list[tuple[str, str | None]] | None:
+    """Split an archetype path into ``(attribute, node_id_or_archetype_id)`` pairs.
+
+    Only the node ID (or archetype ID) of a predicate is kept; name
+    predicates such as ``[at0002, 'Apgar 1']`` or ``[at0002 and name/value='x']``
+    narrow a match but are not needed to know the target exists.
+    """
+    segments: list[tuple[str, str | None]] = []
+    for part in path.strip("/").split("/"):
+        if not part:
+            continue
+        match = _PATH_SEGMENT.fullmatch(part.strip())
+        if match is None:
+            return None
+        predicate = match.group(2)
+        key = re.split(r",| and ", predicate)[0].strip() if predicate else None
+        segments.append((match.group(1), key or None))
+    return segments
+
+
+def _resolve(start: Element, segments: list[tuple[str, str | None]]) -> bool:
+    """True when ``segments`` lead from ``start`` to at least one object node."""
+    current = [start]
+    for attr_name, key in segments:
+        following: list[Element] = []
+        for obj in current:
+            for attr in obj:
+                if _local_name(attr) != "attributes":
+                    continue
+                if _child_text(attr, "rm_attribute_name") != attr_name:
+                    continue
+                for child in attr:
+                    if _local_name(child) != "children":
+                        continue
+                    if key is None or key in (
+                        _child_text(child, "node_id"),
+                        _archetype_id_of(child),
+                    ):
+                        following.append(child)
+        if not following:
+            return False
+        current = following
+    return True
+
+
+def check_internal_refs(root: Element, ns: dict[str, str]) -> list[IssueData]:
+    """Check that every ARCHETYPE_INTERNAL_REF target_path points at a node.
+
+    The path is resolved from the enclosing archetype root (ADL semantics) and,
+    since some tools rewrite it to a template-level path, from the template's
+    definition. A path that resolves from neither is reported as a warning.
+    """
+    issues: list[IssueData] = []
+
+    definition = _find_child(root, "definition")
+    if definition is None:
+        return issues
+    parents = _parent_map(definition)
+
+    for el in definition.iter():
+        if _xsi_type(el) != "ARCHETYPE_INTERNAL_REF":
+            continue
+        target = _child_text(el, "target_path")
+        if target is None:
+            continue
+        arch_root = _archetype_root_of(el, parents)
+        arch_id = _archetype_id_of(arch_root) if arch_root is not None else None
+        segments = _path_segments(target)
+        if segments is not None and any(
+            _resolve(start, segments) for start in (arch_root, definition) if start is not None
+        ):
+            continue
+        issues.append(
+            _make_issue(
+                UNRESOLVED_INTERNAL_REF,
+                f"Internal reference target_path '{target}' does not point at a node "
+                "in the template.",
+                severity="warning",
+                node_id=_child_text(el, "node_id"),
+                archetype_id=arch_id,
+                suggestion="Point the reference at an existing node, or replace it with "
+                "an explicit constraint.",
+            )
+        )
+
+    return issues
+
+
 def run_semantic_checks(
     root: Element,
     ns: dict[str, str],
@@ -343,4 +524,6 @@ def run_semantic_checks(
     issues.extend(check_ontology_completeness(root, ns, language))
     issues.extend(check_terminology_bindings(root, ns))
     issues.extend(check_mandatory_node_names(root, ns, language))
+    issues.extend(check_code_list_terms(root, ns, language))
+    issues.extend(check_internal_refs(root, ns))
     return issues

@@ -15,6 +15,7 @@ from .issue_codes import (
     FLAT_PATH_COLLISION,
     RENAMED_NODE_DETECTED,
 )
+from .names import coded_name, explicit_name
 from .term_definitions import build_term_scopes
 
 IssueData = dict[str, str | None]
@@ -111,6 +112,26 @@ def analyze_concept_path(root: Element, ns: dict[str, str]) -> list[IssueData]:
     return issues
 
 
+def _override_name(node: Element, terms: dict[str, str]) -> str | None:
+    """Return the template's name override for a node, if it has one.
+
+    Reads the RM ``name`` attribute constraint (text or local coded name).
+    A bare ``<name><value>`` child is also accepted for older fixtures.
+    """
+    name = explicit_name(node)
+    if name:
+        return name
+    coded = coded_name(node)
+    if coded is not None and coded[0] == "local":
+        return terms.get(coded[1][0]) or coded[1][0]
+    name_el = _find_child(node, "name")
+    if name_el is not None:
+        val_el = _find_child(name_el, "value")
+        if val_el is not None and val_el.text and val_el.text.strip():
+            return val_el.text.strip()
+    return None
+
+
 def detect_renamed_nodes(
     root: Element,
     ns: dict[str, str],
@@ -144,28 +165,24 @@ def detect_renamed_nodes(
             node_id = node_id_el.text.strip()
 
         # Get explicit name override
-        name_el = _find_child(element, "name")
-        if name_el is not None and node_id and node_id.startswith("at"):
-            val_el = _find_child(name_el, "value")
-            if val_el is not None and val_el.text and val_el.text.strip():
-                override_name = val_el.text.strip()
-                # Check against ontology name
-                ontology_name = scopes.get(element, {}).get(node_id, "")
-                if ontology_name and override_name != ontology_name:
-                    override_segment = _to_flat_segment(override_name)
-                    ontology_segment = _to_flat_segment(ontology_name)
-                    if override_segment != ontology_segment:
-                        issues.append(
-                            _make_issue(
-                                RENAMED_NODE_DETECTED,
-                                f"{node_id}: ontology name '{ontology_name}' overridden "
-                                f"to '{override_name}' in template. "
-                                f"FLAT path will use '{override_segment}' "
-                                f"(not '{ontology_segment}').",
-                                node_id=node_id,
-                                archetype_id=current_archetype,
-                            )
-                        )
+        terms = scopes.get(element, {})
+        override_name = _override_name(element, terms) if node_id.startswith("at") else None
+        ontology_name = terms.get(node_id, "")
+        if override_name and ontology_name and override_name != ontology_name:
+            override_segment = _to_flat_segment(override_name)
+            ontology_segment = _to_flat_segment(ontology_name)
+            if override_segment != ontology_segment:
+                issues.append(
+                    _make_issue(
+                        RENAMED_NODE_DETECTED,
+                        f"{node_id}: ontology name '{ontology_name}' overridden "
+                        f"to '{override_name}' in template. "
+                        f"FLAT path will use '{override_segment}' "
+                        f"(not '{ontology_segment}').",
+                        node_id=node_id,
+                        archetype_id=current_archetype,
+                    )
+                )
 
         # Recurse
         for child in element:
@@ -202,16 +219,11 @@ def detect_flat_path_collisions(
         if not node_id:
             return None
 
-        # Determine the name that will be used for the FLAT path
-        name_el = _find_child(node, "name")
-        name = ""
-        if name_el is not None:
-            val_el = _find_child(name_el, "value")
-            if val_el is not None and val_el.text:
-                name = val_el.text.strip()
-        if not name:
-            # Each archetype root resolves its at-codes in its own term definitions.
-            name = scopes.get(node, {}).get(node_id) or node_id
+        # The FLAT segment uses the template's name override if there is one,
+        # otherwise the at-code's term text. Each archetype root resolves its
+        # at-codes in its own term definitions.
+        terms = scopes.get(node, {})
+        name = _override_name(node, terms) or terms.get(node_id) or node_id
         return _to_flat_segment(name), node_id
 
     # Single linear pass: siblings are the <children> of one <attributes>
