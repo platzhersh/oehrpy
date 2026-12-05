@@ -451,6 +451,13 @@ async function initPyodide() {
     // the micropip bundled with Pyodide 0.27 (0.8.0) never awaits the wheel
     // download when deps=False and fails with "attempted to install wheel
     // before downloading it". httpx is only needed by the EHRBase client.
+    //
+    // lxml powers oehrpy's OPT 1.4 XSD schema check. Pyodide ships its own
+    // WebAssembly build, loaded alongside pydantic. It is optional: if it
+    // fails to load, the OPT validator skips the schema check and says so.
+    var lxmlLoad = pyodideInstance.loadPackage('lxml').catch(function(err) {
+      console.warn('lxml failed to load; the XSD schema check will be skipped:', err);
+    });
     await pyodideInstance.loadPackage('pydantic');
     if (pyodideTimedOut) return;
 
@@ -461,6 +468,8 @@ async function initPyodide() {
     ]);
     if (pyodideTimedOut) return;
     await pyodideInstance.loadPackage(wheelUrls);
+    if (pyodideTimedOut) return;
+    await lxmlLoad;
     if (pyodideTimedOut) return;
 
     setLoadingStep('Importing validation module...');
