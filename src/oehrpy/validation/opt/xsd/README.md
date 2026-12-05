@@ -38,6 +38,9 @@ differ from these schemas in places, for example `default_values`,
 1.1.0, where `DV_IDENTIFIER.issuer` is optional, so a `default_value` without
 `issuer` passes here but fails in the openEHR Toolkit.
 
+Upstream also accepts the legacy `match_negated` element on attributes (fixed
+to `false`), which some tools still write, so those exports validate here.
+
 ## Updating
 
 Fetch `Template.xsd` at the new commit, follow its `xs:include` chain, keep

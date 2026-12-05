@@ -38,10 +38,10 @@ def test_vendored_files_keep_upstream_namespace() -> None:
 
 
 def test_unknown_element_is_reported() -> None:
-    """Vendor-dialect elements, such as Archetype Designer's matches_negated, fail the schema."""
+    """An element the schema does not allow at that position is reported."""
     xml = VALID.replace(
         "<pattern>.*</pattern>",
-        "<pattern>.*</pattern><matches_negated>true</matches_negated>",
+        "<pattern>.*</pattern><vendor_extension>true</vendor_extension>",
         1,
     )
     issues = _xsd_issues(xml)
@@ -49,12 +49,23 @@ def test_unknown_element_is_reported() -> None:
     issue = issues[0]
     assert issue.code == issue_codes.XSD_VIOLATION
     assert issue.severity == "warning"
-    assert "matches_negated" in issue.message
+    assert "vendor_extension" in issue.message
     assert issue.message.startswith("Line ")
     assert "{http://schemas.openehr.org/v1}" not in issue.message
     assert issue.xpath is not None
     assert issue.xpath.startswith("/template/definition/")
     assert "*" not in issue.xpath
+
+
+def test_legacy_match_negated_on_attribute_is_accepted() -> None:
+    """Upstream allows the legacy ``match_negated`` (fixed false) that some tools still write."""
+    xml = VALID.replace(
+        "</existence>\n      <children",
+        "</existence>\n      <match_negated>false</match_negated>\n      <children",
+        1,
+    )
+    assert "<match_negated>" in xml
+    assert _xsd_issues(xml) == []
 
 
 def test_missing_required_element_is_reported() -> None:
