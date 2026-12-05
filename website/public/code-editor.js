@@ -1,5 +1,6 @@
 /* Lightweight syntax-highlighting editor: a transparent <textarea> laid over a
- * highlighted <pre>. Usage: CodeEditor.attach(textarea, 'json' | 'xml').
+ * highlighted <pre>. Usage: CodeEditor.attach(textarea, 'json' | 'xml', { lineNumbers: true }).
+ * CodeEditor.revealLine(textarea, n) scrolls to line n and marks it.
  * Programmatic `textarea.value = ...` assignments are picked up automatically. */
 (function () {
   function esc(s) {
@@ -75,7 +76,8 @@
   var COPIED = ['fontFamily', 'fontSize', 'fontWeight', 'lineHeight', 'letterSpacing', 'tabSize',
     'paddingTop', 'paddingRight', 'paddingBottom', 'paddingLeft'];
 
-  function attach(textarea, lang) {
+  function attach(textarea, lang, opts) {
+    opts = opts || {};
     var highlight = HIGHLIGHTERS[lang] || esc;
     var wrap = document.createElement('div');
     wrap.className = 'ce-wrap';
@@ -88,24 +90,101 @@
     var cs = getComputedStyle(textarea);
     COPIED.forEach(function (p) { pre.style[p] = cs[p]; });
 
+    // Optional line-number gutter and a band that marks a revealed line.
+    var gutter = null, gutterNums = null, band = null, lineCount = 0, markedLine = 0;
+    if (opts.lineNumbers) {
+      wrap.classList.add('ce-has-gutter');
+      // The gutter width is set in `ch`, so give the wrapper the editor font.
+      wrap.style.fontFamily = cs.fontFamily;
+      wrap.style.fontSize = cs.fontSize;
+      gutter = document.createElement('div');
+      gutter.className = 'ce-gutter';
+      gutter.setAttribute('aria-hidden', 'true');
+      ['lineHeight', 'paddingTop', 'paddingBottom'].forEach(function (p) { gutter.style[p] = cs[p]; });
+      gutterNums = document.createElement('div');
+      gutterNums.className = 'ce-gutter-nums';
+      gutter.appendChild(gutterNums);
+      band = document.createElement('div');
+      band.className = 'ce-line-band';
+      band.hidden = true;
+    }
+
     textarea.parentNode.insertBefore(wrap, textarea);
+    if (gutter) { wrap.appendChild(gutter); wrap.appendChild(band); }
     wrap.appendChild(pre);
     wrap.appendChild(textarea);
     textarea.classList.add('ce-input');
     textarea.setAttribute('wrap', 'off');
     textarea.removeAttribute('style');
 
+    function lineHeightPx() {
+      var s = getComputedStyle(textarea);
+      var lh = parseFloat(s.lineHeight);
+      return isNaN(lh) ? parseFloat(s.fontSize) * 1.5 : lh;
+    }
+
+    function updateGutter() {
+      var n = 1, v = textarea.value;
+      for (var i = 0; i < v.length; i++) if (v.charCodeAt(i) === 10) n++;
+      if (n === lineCount) return;
+      lineCount = n;
+      var nums = new Array(n);
+      for (var j = 0; j < n; j++) nums[j] = j + 1;
+      gutterNums.textContent = nums.join('\n');
+      wrap.style.setProperty('--ce-digits', String(Math.max(2, String(n).length)));
+    }
+
+    function placeBand() {
+      if (!band || !markedLine) return;
+      var top = parseFloat(getComputedStyle(textarea).paddingTop) +
+        (markedLine - 1) * lineHeightPx() - textarea.scrollTop;
+      band.style.top = top + 'px';
+      band.style.height = lineHeightPx() + 'px';
+    }
+
+    function clearMark() {
+      if (!band || !markedLine) return;
+      markedLine = 0;
+      band.hidden = true;
+    }
+
     function refresh() {
       // Trailing newline keeps the last (empty) line the same height as in the textarea.
       code.innerHTML = highlight(textarea.value) + '\n';
+      if (gutter) updateGutter();
       syncScroll();
     }
     function syncScroll() {
       pre.scrollTop = textarea.scrollTop;
       pre.scrollLeft = textarea.scrollLeft;
+      if (gutter) { gutter.scrollTop = textarea.scrollTop; placeBand(); }
     }
 
-    textarea.addEventListener('input', refresh);
+    // Scroll to a 1-based line, put the caret at its start and mark it.
+    function revealLine(line) {
+      var lines = textarea.value.split('\n');
+      if (!line || line < 1 || line > lines.length) return false;
+      var start = 0;
+      for (var i = 0; i < line - 1; i++) start += lines[i].length + 1;
+      wrap.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      textarea.focus({ preventScroll: true });
+      textarea.setSelectionRange(start, start);
+      var lh = lineHeightPx();
+      var top = parseFloat(getComputedStyle(textarea).paddingTop) + (line - 1) * lh;
+      textarea.scrollTop = Math.max(0, top - textarea.clientHeight / 3);
+      textarea.scrollLeft = 0;
+      if (band) {
+        markedLine = line;
+        band.hidden = false;
+        band.classList.remove('flash');
+        void band.offsetWidth; // restart the flash animation
+        band.classList.add('flash');
+      }
+      syncScroll();
+      return true;
+    }
+
+    textarea.addEventListener('input', function () { clearMark(); refresh(); });
     textarea.addEventListener('scroll', syncScroll);
 
     // Catch `textarea.value = ...` done by page scripts.
@@ -113,12 +192,18 @@
     Object.defineProperty(textarea, 'value', {
       configurable: true,
       get: function () { return desc.get.call(this); },
-      set: function (v) { desc.set.call(this, v); refresh(); }
+      set: function (v) { desc.set.call(this, v); clearMark(); refresh(); }
     });
 
     refresh();
-    return { refresh: refresh };
+    var api = { refresh: refresh, revealLine: revealLine };
+    textarea._codeEditor = api;
+    return api;
   }
 
-  window.CodeEditor = { attach: attach, highlightJSON: highlightJSON, highlightXML: highlightXML };
+  function revealLine(textarea, line) {
+    return !!(textarea && textarea._codeEditor && textarea._codeEditor.revealLine(line));
+  }
+
+  window.CodeEditor = { attach: attach, revealLine: revealLine, highlightJSON: highlightJSON, highlightXML: highlightXML };
 })();
