@@ -20,7 +20,7 @@ npm run check     # type-check only
 
 ```
 website/
-├── public/                static files served as-is (logo, og/*.png share images, apple-touch-icon, robots.txt, .nojekyll)
+├── public/                static files served as-is (logo, og/*.png share images, apple-touch-icon, robots.txt, llms.txt, .nojekyll)
 ├── scripts/               generate-og-images.mjs — renders public/og/*.png and the apple-touch-icon
 ├── src/
 │   ├── components/        SiteHeader.astro (the one nav), ToolTitle/ToolAbout (tool pages), Logo, GithubIcon
@@ -44,6 +44,7 @@ Every page passes `title`, `description` and `path` to `Layout.astro`, which emi
 - **Titles** lead with what people search for and end with ` | oehrpy`, e.g. `openEHR AQL Query Builder for Python | oehrpy`.
 - **Share images** are 1200×630 PNGs in `public/og/` (pass `image="og/<name>.png"`; the default is `og/default.png`). They are committed; after changing their texts in `scripts/generate-og-images.mjs`, regenerate them with `npm install --no-save playwright && node scripts/generate-og-images.mjs`.
 - **Structured data**: `breadcrumbs` adds a BreadcrumbList; `jsonLd` takes extra schema.org objects (see `src/utils/structured-data.ts`).
+- **`llms.txt`** (`public/llms.txt`) is a hand-written index of the docs for AI agents (llmstxt.org format); add new docs pages there.
 - **`noindex`** keeps a page out of search results; also add it to `EXCLUDED` in `src/pages/sitemap.xml.ts`. New pages are added to the sitemap automatically.
 - **Docs pages** use `DocsLayout.astro` and must be listed in `src/utils/docs-nav.ts`.
 
