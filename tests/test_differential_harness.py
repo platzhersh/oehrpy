@@ -13,9 +13,11 @@ from oehrpy.validation.opt import issue_codes
 from tests.differential.corpus import MANIFEST, fetch_corpus, load_manifest
 from tests.differential.run import (
     CaseResult,
+    EHRBase,
     classify,
     make_validator,
     render_markdown,
+    run_case,
     template_id_of,
 )
 from tests.differential.synthetic import build_cases
@@ -138,3 +140,35 @@ def test_markdown_lists_disagreements() -> None:
     assert "| false_positive | 1 |" in md
     assert "`a.opt`" in md and "DUPLICATE_NODE_ID" in md
     assert "| valid | accept | accept | - |" in md
+
+
+def _fake_ehrbase(status: int, body: str = "") -> EHRBase:
+    ehrbase = EHRBase("http://cdr.test/ehrbase", "u", "p", "a", "ap")
+    ehrbase.http = httpx.Client(
+        base_url="http://cdr.test/ehrbase",
+        transport=httpx.MockTransport(
+            lambda request: httpx.Response(status if request.method == "POST" else 404, text=body)
+        ),
+    )
+    return ehrbase
+
+
+def test_conflict_is_inconclusive() -> None:
+    """A 409 means the ID was already stored; it says nothing about the template."""
+    case = next(c for c in build_cases() if c.name == "valid")
+    validator, _ = make_validator(False)
+    result = run_case(
+        _fake_ehrbase(409, '{"message":"already exists"}'),
+        validator,
+        case.name,
+        "synthetic",
+        case.content.encode(),
+    )
+    assert result.outcome == "inconclusive"
+
+
+def test_not_acceptable_aborts_the_run() -> None:
+    case = next(c for c in build_cases() if c.name == "valid")
+    validator, _ = make_validator(False)
+    with pytest.raises(RuntimeError, match="Accept header"):
+        run_case(_fake_ehrbase(406), validator, case.name, "synthetic", case.content.encode())

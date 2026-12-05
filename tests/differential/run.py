@@ -14,12 +14,16 @@ Each case ends up as one of:
 - ``agree_accept`` / ``agree_reject``: both say the same
 - ``false_positive``: oehrpy reports an error, EHRBase accepts the template
 - ``false_negative``: oehrpy passes it, EHRBase rejects it
+- ``inconclusive``: EHRBase answered 409 because a template with that ID was
+  already stored (for example one it accepted without a template_id, which
+  can't be deleted again). Run against a fresh stack to avoid these.
 
-Run it against the local stack (the admin API must be on, as in
+Run it against a throwaway EHRBase stack (the admin API must be on, as in
 ``docker-compose.yml``)::
 
-    docker compose up -d
+    docker compose -p oehrpy-differential up -d --wait postgres ehrbase
     python -m tests.differential.run
+    docker compose -p oehrpy-differential down -v
 
 The report is written to ``.cache/opt-differential/report.{json,md}``.
 """
@@ -47,7 +51,16 @@ from .corpus import REPO_ROOT, fetch_corpus, load_manifest
 from .synthetic import build_cases
 
 OUT_DIR = REPO_ROOT / ".cache" / "opt-differential"
-Outcome = Literal["agree_accept", "agree_reject", "false_positive", "false_negative"]
+Outcome = Literal[
+    "agree_accept", "agree_reject", "false_positive", "false_negative", "inconclusive"
+]
+OUTCOMES: tuple[Outcome, ...] = (
+    "agree_accept",
+    "agree_reject",
+    "false_positive",
+    "false_negative",
+    "inconclusive",
+)
 
 _TEMPLATE_ID = re.compile(r"<template_id>\s*<value>([^<]*)</value>")
 
@@ -160,10 +173,11 @@ def run_case(
 
     # An empty file can't be validated, but oehrpy treats it as invalid XML.
     oehrpy_rejects = bool(errors) or not content.strip()
+    outcome: Outcome = "inconclusive" if status == 409 else classify(oehrpy_rejects, accepted)
     return CaseResult(
         name=name,
         source=source,
-        outcome=classify(oehrpy_rejects, accepted),
+        outcome=outcome,
         oehrpy_errors=sorted({i.code for i in errors})
         or (["XML_INVALID"] if not content.strip() else []),
         oehrpy_error_messages=[_short(i.message, 200) for i in errors[:5]],
@@ -188,7 +202,7 @@ def render_markdown(meta: dict[str, object], results: list[CaseResult]) -> str:
         "| Outcome | Count |",
         "|---|---|",
     ]
-    for outcome in ("agree_accept", "agree_reject", "false_positive", "false_negative"):
+    for outcome in OUTCOMES:
         lines.append(f"| {outcome} | {counts.get(outcome, 0)} |")
 
     synthetic = [r for r in results if r.source == "synthetic"]
@@ -204,6 +218,7 @@ def render_markdown(meta: dict[str, object], results: list[CaseResult]) -> str:
     for outcome, title in (
         ("false_positive", "False positives: oehrpy errors, EHRBase accepts"),
         ("false_negative", "False negatives: oehrpy passes, EHRBase rejects"),
+        ("inconclusive", "Inconclusive: template ID already stored on the server"),
     ):
         cases = [r for r in results if r.outcome == outcome]
         lines += ["", f"## {title} ({len(cases)})", ""]
@@ -280,10 +295,7 @@ def main(argv: list[str] | None = None) -> int:
     counts = Counter(r.outcome for r in results)
     print(
         f"{len(results)} cases: "
-        + ", ".join(
-            f"{k} {counts.get(k, 0)}"
-            for k in ("agree_accept", "agree_reject", "false_positive", "false_negative")
-        )
+        + ", ".join(f"{k} {counts.get(k, 0)}" for k in OUTCOMES)
         + f"\nReport: {args.out / 'report.md'}"
     )
     return 0
