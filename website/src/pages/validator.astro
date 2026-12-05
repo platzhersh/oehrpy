@@ -998,6 +998,196 @@ async function runFlatValidationFlow() {
   document.getElementById('explorer-toggle').style.display = 'block';
 }
 
+// ── Results console ──
+// Renders validation messages like a browser dev-tools console: one compact,
+// level-tinted row per message, a level filter with counts, a text filter, and
+// "group similar" (same level + code), with exact duplicates collapsed into a
+// repeat counter.
+var LEVEL_ORDER = { error: 0, warning: 1, info: 2 };
+var LEVEL_LABEL = { error: 'Errors', warning: 'Warnings', info: 'Info' };
+var LEVEL_SR = { error: 'Error:', warning: 'Warning:', info: 'Info:' };
+var LEVEL_ICON = {
+  error: '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="currentColor"/><path d="M5.5 5.5l5 5M10.5 5.5l-5 5" stroke="var(--bg)" stroke-width="1.6" stroke-linecap="round"/></svg>',
+  warning: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5l7 12.5H1z" fill="currentColor" stroke="currentColor" stroke-linejoin="round"/><path d="M8 6v3.5" stroke="var(--bg)" stroke-width="1.6" stroke-linecap="round"/><circle cx="8" cy="11.8" r="0.9" fill="var(--bg)"/></svg>',
+  info: '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="currentColor"/><path d="M8 7.2v4.3" stroke="var(--bg)" stroke-width="1.6" stroke-linecap="round"/><circle cx="8" cy="4.8" r="0.9" fill="var(--bg)"/></svg>'
+};
+var consoleState = { items: [], level: 'all', text: '', group: true, closed: {} };
+
+function renderConsole(items, summary) {
+  consoleState.items = items
+    .map(function(it, i) { it._i = i; return it; })
+    .sort(function(a, b) { return (LEVEL_ORDER[a.level] - LEVEL_ORDER[b.level]) || (a._i - b._i); });
+  consoleState.closed = {};
+  // A new run starts unfiltered so nothing is hidden by a stale filter;
+  // the "group similar" preference is kept.
+  consoleState.level = 'all';
+  consoleState.text = '';
+
+  var area = document.getElementById('results-area');
+  area.innerHTML =
+    '<div class="console-toolbar">' +
+      '<div class="level-filters" role="group" aria-label="Filter by level" id="level-filters"></div>' +
+      '<input type="search" class="console-filter" id="console-filter" placeholder="Filter messages, codes, paths" spellcheck="false" value="' + escHtml(consoleState.text) + '">' +
+      '<label class="console-group"><input type="checkbox" id="console-group"' + (consoleState.group ? ' checked' : '') + '> Group similar</label>' +
+      (summary ? '<span class="console-summary">' + escHtml(summary) + '</span>' : '') +
+    '</div>' +
+    '<div class="console-list" id="console-list" role="log"></div>';
+
+  document.getElementById('console-filter').addEventListener('input', function(ev) {
+    consoleState.text = ev.target.value; drawConsoleList();
+  });
+  document.getElementById('console-group').addEventListener('change', function(ev) {
+    consoleState.group = ev.target.checked; drawConsoleList();
+  });
+  document.getElementById('level-filters').addEventListener('click', function(ev) {
+    var btn = ev.target.closest('[data-level]');
+    if (!btn) return;
+    consoleState.level = btn.getAttribute('data-level'); drawConsoleList();
+  });
+  document.getElementById('console-list').addEventListener('keydown', function(ev) {
+    if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.hasAttribute('data-group')) {
+      ev.preventDefault(); ev.target.click();
+    }
+  });
+  document.getElementById('console-list').addEventListener('click', function(ev) {
+    var copy = ev.target.closest('[data-copy]');
+    if (copy) { copyText(copy.getAttribute('data-copy'), copy); return; }
+    var head = ev.target.closest('[data-group]');
+    if (head) {
+      var key = head.getAttribute('data-group');
+      consoleState.closed[key] = !consoleState.closed[key];
+      drawConsoleList();
+    }
+  });
+  drawConsoleList();
+}
+
+// Redrawing replaces the level buttons and group headers, so put keyboard
+// focus back on the control that had it.
+function drawConsoleList() {
+  var active = document.activeElement;
+  var level = active && active.getAttribute ? active.getAttribute('data-level') : null;
+  var group = active && active.getAttribute ? active.getAttribute('data-group') : null;
+  renderConsoleList();
+  var target = null;
+  if (level) target = document.querySelector('#level-filters [data-level="' + level + '"]');
+  if (group) {
+    var heads = document.querySelectorAll('#console-list [data-group]');
+    for (var i = 0; i < heads.length; i++) {
+      if (heads[i].getAttribute('data-group') === group) { target = heads[i]; break; }
+    }
+  }
+  if (target) target.focus();
+}
+
+function renderConsoleList() {
+  var items = consoleState.items;
+  var counts = { error: 0, warning: 0, info: 0 };
+  items.forEach(function(it) { counts[it.level]++; });
+
+  var filtersHtml = '<button type="button" data-level="all" aria-pressed="' + (consoleState.level === 'all') + '">All <span class="n">' + items.length + '</span></button>';
+  ['error', 'warning', 'info'].forEach(function(lvl) {
+    filtersHtml += '<button type="button" class="lvl-' + lvl + (counts[lvl] ? '' : ' zero') + '" data-level="' + lvl + '" aria-pressed="' + (consoleState.level === lvl) + '">' +
+      '<span class="log-icon">' + LEVEL_ICON[lvl] + '</span>' + LEVEL_LABEL[lvl] + ' <span class="n">' + counts[lvl] + '</span></button>';
+  });
+  document.getElementById('level-filters').innerHTML = filtersHtml;
+
+  var q = consoleState.text.trim().toLowerCase();
+  var visible = items.filter(function(it) {
+    if (consoleState.level !== 'all' && it.level !== consoleState.level) return false;
+    if (!q) return true;
+    return [it.subject, it.message, it.code, it.category, it.location, it.suggestion]
+      .join(' ').toLowerCase().indexOf(q) !== -1;
+  });
+
+  var list = document.getElementById('console-list');
+  if (visible.length === 0) {
+    list.innerHTML = '<div class="console-empty">No messages match the current filter.</div>';
+    return;
+  }
+
+  // Collapse exact duplicates into a repeat count (like the console does).
+  var entries = [];
+  var byDup = {};
+  visible.forEach(function(it) {
+    var k = [it.level, it.code, it.subject, it.message, it.location, it.suggestion].join('\u0000');
+    if (byDup[k]) { byDup[k].count++; return; }
+    byDup[k] = { item: it, count: 1 };
+    entries.push(byDup[k]);
+  });
+
+  var html = '';
+  if (!consoleState.group) {
+    entries.forEach(function(e) { html += logRow(e.item, e.count, false); });
+  } else {
+    var groups = [];
+    var byKey = {};
+    entries.forEach(function(e) {
+      var k = e.item.level + '|' + (e.item.code || e.item.message);
+      if (!byKey[k]) { byKey[k] = { key: k, entries: [] }; groups.push(byKey[k]); }
+      byKey[k].entries.push(e);
+    });
+    groups.forEach(function(g) {
+      if (g.entries.length === 1) {
+        html += logRow(g.entries[0].item, g.entries[0].count, false);
+        return;
+      }
+      html += groupRow(g);
+      if (!consoleState.closed[g.key]) {
+        g.entries.forEach(function(e) { html += logRow(e.item, e.count, true, g); });
+      }
+    });
+  }
+  list.innerHTML = html;
+}
+
+function groupRow(g) {
+  var first = g.entries[0].item;
+  var total = g.entries.reduce(function(n, e) { return n + e.count; }, 0);
+  var open = !consoleState.closed[g.key];
+  var label = first.code
+    ? '<span class="log-code-strong">' + escHtml(first.code) + '</span>' + (open ? '' : '<span class="log-preview">' + escHtml(first.message) + '</span>')
+    : '<span class="log-msg">' + escHtml(first.message) + '</span>';
+  return '<div class="log-row log-group-head log-' + first.level + '" data-group="' + escHtml(g.key) + '" role="button" tabindex="0" aria-expanded="' + open + '">' +
+    '<span class="log-caret' + (open ? ' open' : '') + '">&#9656;</span>' +
+    '<span class="log-icon">' + LEVEL_ICON[first.level] + '</span>' +
+    '<span class="sr-only">' + LEVEL_SR[first.level] + '</span>' +
+    '<div class="log-body"><div class="log-line">' + label + '</div></div>' +
+    '<div class="log-meta">' +
+      (first.category ? '<span class="log-cat">' + escHtml(first.category.replace(/_/g, ' ')) + '</span>' : '') +
+      '<span class="log-count">' + total + '</span>' +
+    '</div>' +
+  '</div>';
+}
+
+function logRow(it, count, nested, group) {
+  // Inside a group the code/category are already on the header, and a suggestion
+  // shared by every entry is shown once per row only if it differs.
+  var line = '';
+  if (it.subject) line += '<code class="log-subject">' + escHtml(it.subject) + '</code>';
+  if (!(nested && it.subject && !it.code)) line += '<span class="log-msg">' + escHtml(it.message) + '</span>';
+  var hint = it.suggestion
+    ? '<div class="log-hint"><span class="arrow">&rarr;</span><code>' + escHtml(it.suggestion) + '</code>' +
+      '<button type="button" class="copy-btn" data-copy="' + escHtml(it.suggestion) + '">copy</button></div>'
+    : '';
+  var meta = '';
+  if (!nested) {
+    if (it.category) meta += '<span class="log-cat">' + escHtml(it.category.replace(/_/g, ' ')) + '</span>';
+    if (it.code) meta += '<span class="log-code">' + escHtml(it.code) + '</span>';
+  }
+  if (count > 1) meta += '<span class="log-count">' + count + '</span>';
+  return '<div class="log-row log-' + it.level + (nested ? ' nested' : '') + '">' +
+    '<span class="log-icon">' + LEVEL_ICON[it.level] + '</span>' +
+    '<span class="sr-only">' + LEVEL_SR[it.level] + '</span>' +
+    '<div class="log-body">' +
+      '<div class="log-line">' + line + '</div>' +
+      hint +
+      (it.location ? '<div class="log-loc" title="' + escHtml(it.location) + '">' + escHtml(it.location) + '</div>' : '') +
+    '</div>' +
+    (meta ? '<div class="log-meta">' + meta + '</div>' : '') +
+  '</div>';
+}
+
 function renderResults(result) {
   var area = document.getElementById('results-area');
   var errors = result.errors;
@@ -1011,12 +1201,12 @@ function renderResults(result) {
   showStatus(
     isValid ? 'valid' : 'invalid',
     isValid
-      ? 'Valid \u00b7 ' + checkedCount + ' paths OK' + engineTag
-      : errors.length + ' error' + (errors.length !== 1 ? 's' : '') + ' \u00b7 ' + warnings.length + ' warning' + (warnings.length !== 1 ? 's' : '') + engineTag
+      ? 'Valid · ' + checkedCount + ' paths OK' + engineTag
+      : errors.length + ' error' + (errors.length !== 1 ? 's' : '') + ' · ' + warnings.length + ' warning' + (warnings.length !== 1 ? 's' : '') + engineTag
   );
 
   document.getElementById('stats-text').textContent =
-    checkedCount + ' paths checked \u00b7 ' + validCount + ' valid \u00b7 ' + errors.length + ' errors \u00b7 ' + warnings.length + ' warnings';
+    checkedCount + ' paths checked · ' + validCount + ' valid · ' + errors.length + ' errors · ' + warnings.length + ' warnings';
 
   if (errors.length === 0 && warnings.length === 0) {
     area.innerHTML =
@@ -1028,54 +1218,18 @@ function renderResults(result) {
     return;
   }
 
-  var html = '';
-
-  if (errors.length > 0) {
-    html += '<div class="section-header">Errors (' + errors.length + ')</div>';
-    for (var i = 0; i < errors.length; i++) {
-      var e = errors[i];
-      html +=
-        '<div class="error-item error-type-error" style="animation-delay:' + (i * 30) + 'ms">' +
-          '<div class="error-path">' +
-            '<span class="error-icon">&#10007;</span>' +
-            '<code>' + escHtml(e.path) + '</code>' +
-          '</div>' +
-          '<div class="error-msg">' + escHtml(e.message) + '</div>';
-      if (e.suggestion) {
-        html +=
-            '<div class="suggestion" title="Click to copy" onclick="copyText(\'' + escHtml(e.suggestion).replace(/'/g, "\\'") + '\', this)">' +
-              '<span class="arrow">&rarr;</span>' +
-              '<code>' + escHtml(e.suggestion) + '</code>' +
-              '<button class="copy-btn">copy</button>' +
-            '</div>';
-      }
-      html += '</div>';
-    }
-  }
-
-  if (warnings.length > 0) {
-    html += '<div class="section-header">Missing Required Fields (' + warnings.length + ')</div>';
-    for (var w = 0; w < warnings.length; w++) {
-      var warn = warnings[w];
-      html +=
-        '<div class="error-item error-type-warning" style="animation-delay:' + ((errors.length + w) * 30) + 'ms">' +
-          '<div class="error-path warn">' +
-            '<span class="error-icon">&#9888;</span>' +
-            '<code>' + escHtml(warn.path) + '</code>' +
-          '</div>' +
-          '<div class="error-msg">' + escHtml(warn.message) + '</div>' +
-        '</div>';
-    }
-  }
-
-  area.innerHTML = html;
+  var items = errors.map(function(e) {
+    return { level: 'error', subject: e.path, message: e.message, suggestion: e.suggestion };
+  }).concat(warnings.map(function(w) {
+    return { level: 'warning', subject: w.path, message: w.message, suggestion: w.suggestion };
+  }));
+  renderConsole(items, checkedCount + ' paths checked');
 }
 
 function renderOPTResults(result) {
   var area = document.getElementById('results-area');
   var errors = result.issues.filter(function(i) { return i.severity === 'error'; });
   var warnings = result.issues.filter(function(i) { return i.severity === 'warning'; });
-  var infos = result.issues.filter(function(i) { return i.severity === 'info'; });
 
   var engineTag = ' (Python)';
   var templateLabel = result.template_id ? result.template_id : 'Unknown template';
@@ -1083,14 +1237,14 @@ function renderOPTResults(result) {
   showStatus(
     result.is_valid ? 'valid' : 'invalid',
     result.is_valid
-      ? 'Valid \u00b7 ' + templateLabel + engineTag
+      ? 'Valid · ' + templateLabel + engineTag
       : errors.length + ' error' + (errors.length !== 1 ? 's' : '') +
-        ' \u00b7 ' + warnings.length + ' warning' + (warnings.length !== 1 ? 's' : '') + engineTag
+        ' · ' + warnings.length + ' warning' + (warnings.length !== 1 ? 's' : '') + engineTag
   );
 
   var statsText = templateLabel;
-  if (result.concept) statsText += ' \u00b7 ' + result.concept;
-  statsText += ' \u00b7 ' + result.archetype_count + ' archetypes \u00b7 ' + result.node_count + ' nodes';
+  if (result.concept) statsText += ' · ' + result.concept;
+  statsText += ' · ' + result.archetype_count + ' archetypes · ' + result.node_count + ' nodes';
   document.getElementById('stats-text').textContent = statsText;
 
   if (result.issues.length === 0) {
@@ -1098,67 +1252,26 @@ function renderOPTResults(result) {
       '<div class="results-empty">' +
         '<div class="icon">&#10003;</div>' +
         '<div style="color: var(--green); font-weight: 700;">OPT template is valid!</div>' +
-        '<div style="opacity:0.6">' + templateLabel + ' \u2014 ' +
+        '<div style="opacity:0.6">' + templateLabel + ' — ' +
           result.archetype_count + ' archetypes, ' + result.node_count + ' nodes</div>' +
       '</div>';
     return;
   }
 
-  var html = '';
-
-  // Group by severity
-  var groups = [
-    { items: errors, label: 'Errors', severity: 'error' },
-    { items: warnings, label: 'Warnings', severity: 'warning' },
-    { items: infos, label: 'Info', severity: 'info' }
-  ];
-
-  var animIdx = 0;
-  for (var g = 0; g < groups.length; g++) {
-    var group = groups[g];
-    if (group.items.length === 0) continue;
-
-    html += '<div class="section-header">' + group.label + ' (' + group.items.length + ')</div>';
-
-    for (var i = 0; i < group.items.length; i++) {
-      var issue = group.items[i];
-      var itemClass = 'error-type-' + group.severity;
-      var iconChar = group.severity === 'error' ? '&#10007;' : group.severity === 'warning' ? '&#9888;' : '&#9432;';
-      var pathClass = group.severity === 'warning' ? ' warn' : group.severity === 'info' ? ' warn' : '';
-
-      html +=
-        '<div class="error-item ' + itemClass + '" style="animation-delay:' + (animIdx * 30) + 'ms">' +
-          '<div class="issue-meta">' +
-            '<span class="category-badge ' + escHtml(issue.category) + '">' + escHtml(issue.category) + '</span>' +
-            '<span class="issue-code">' + escHtml(issue.code) + '</span>' +
-          '</div>' +
-          '<div class="error-path' + pathClass + '">' +
-            '<span class="error-icon">' + iconChar + '</span>' +
-            '<code>' + escHtml(issue.message) + '</code>' +
-          '</div>';
-
-      if (issue.xpath) {
-        html += '<div class="issue-xpath">XPath: ' + escHtml(issue.xpath) + '</div>';
-      }
-      if (issue.node_id) {
-        html += '<div class="issue-xpath">Node: ' + escHtml(issue.node_id) +
-          (issue.archetype_id ? ' in ' + escHtml(issue.archetype_id) : '') + '</div>';
-      }
-      if (issue.suggestion) {
-        html +=
-          '<div class="suggestion" title="Click to copy" onclick="copyText(\'' + escHtml(issue.suggestion).replace(/'/g, "\\'") + '\', this)">' +
-            '<span class="arrow">&rarr;</span>' +
-            '<code>' + escHtml(issue.suggestion) + '</code>' +
-            '<button class="copy-btn">copy</button>' +
-          '</div>';
-      }
-
-      html += '</div>';
-      animIdx++;
-    }
-  }
-
-  area.innerHTML = html;
+  var items = result.issues.map(function(i) {
+    var loc = i.xpath || '';
+    if (i.node_id) loc = (loc ? loc + ' · ' : '') + i.node_id + (i.archetype_id ? ' in ' + i.archetype_id : '');
+    else if (i.archetype_id) loc = (loc ? loc + ' · ' : '') + i.archetype_id;
+    return {
+      level: LEVEL_ORDER[i.severity] === undefined ? 'info' : i.severity,
+      code: i.code,
+      category: i.category,
+      message: i.message,
+      location: loc,
+      suggestion: i.suggestion
+    };
+  });
+  renderConsole(items, result.archetype_count + ' archetypes · ' + result.node_count + ' nodes');
 }
 
 function renderExplorer(validPaths) {
@@ -1222,7 +1335,7 @@ function showError(msg) {
 
 function copyText(text, el) {
   navigator.clipboard.writeText(text).then(function() {
-    var btn = el.querySelector('.copy-btn');
+    var btn = el.classList.contains('copy-btn') ? el : el.querySelector('.copy-btn');
     if (btn) { btn.textContent = 'copied!'; setTimeout(function() { btn.textContent = 'copy'; }, 1500); }
   });
 }
