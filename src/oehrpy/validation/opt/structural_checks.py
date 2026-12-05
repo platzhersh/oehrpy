@@ -24,6 +24,7 @@ from .issue_codes import (
     UNCONSTRAINED_ARCHETYPE_SLOT,
     UNSTABLE_ARCHETYPE_VERSION,
 )
+from .names import explicit_name
 from .term_definitions import has_nested_term_definitions, iter_term_texts_in_context
 
 IssueData = dict[str, str | None]
@@ -358,28 +359,6 @@ def check_slot_filling_mismatch(root: Element, ns: dict[str, str]) -> list[Issue
     return issues
 
 
-def _explicit_name(obj: Element) -> str | None:
-    """Return the constrained ``name/value`` of an object, if it has one."""
-    for attr in obj:
-        if _local(attr.tag) != "attributes" or _child_text(attr, "rm_attribute_name") != "name":
-            continue
-        for name_obj in attr:
-            if _local(name_obj.tag) != "children":
-                continue
-            for name_attr in name_obj:
-                if (
-                    _local(name_attr.tag) == "attributes"
-                    and _child_text(name_attr, "rm_attribute_name") == "value"
-                ):
-                    for value_obj in name_attr:
-                        if _local(value_obj.tag) != "children":
-                            continue
-                        for item in value_obj.iter():
-                            if _local(item.tag) == "list" and item.text and item.text.strip():
-                                return item.text.strip()
-    return None
-
-
 def check_duplicate_constraint_names(root: Element, ns: dict[str, str]) -> list[IssueData]:
     """Warn about sibling objects under one attribute that can't be told apart.
 
@@ -399,7 +378,7 @@ def check_duplicate_constraint_names(root: Element, ns: dict[str, str]) -> list[
             rm_type = _child_text(child, "rm_type_name")
             if not rm_type or _xsi_local_type(child) == "ARCHETYPE_SLOT":
                 continue
-            name = _explicit_name(child)
+            name = explicit_name(child)
             if name is not None:
                 key = (rm_type, "name", name.lower())
             elif _xsi_local_type(child) == "C_ARCHETYPE_ROOT":

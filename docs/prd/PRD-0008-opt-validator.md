@@ -390,12 +390,14 @@ All validation issues use namespaced codes for programmatic handling:
 | `INVALID_LANGUAGE_CODE` | A | Error | Not a valid ISO 639-1 code |
 | `INVALID_ROOT_RM_TYPE` | A | Error | Root `rm_type_name` is not `COMPOSITION` |
 | `INVALID_ARCHETYPE_ID_FORMAT` | A | Error | Archetype ID does not match required pattern |
-| `DUPLICATE_NODE_ID` | A | Error | Duplicate `node_id` within archetype scope |
+| `DUPLICATE_NODE_ID` | A | Error | Sibling nodes share a `node_id` and either conflict on RM type or have no name constraint that tells them apart (renamed clones are valid) |
 | `INVALID_RM_TYPE` | A | Error | `rm_type_name` not in RM 1.1.0 type registry |
 | `INVALID_OCCURRENCES` | A | Error | Occurrences `min > max` or negative values |
 | `MISSING_TERM_DEF` | B | Error | `node_id` has no ontology term definition |
 | `ORPHAN_TERMINOLOGY_BINDING` | B | Error | Binding references non-existent `node_id` |
 | `MANDATORY_NODE_NO_NAME` | B | Error | Required node (min>=1) has no resolvable name |
+| `MISSING_CODE_LIST_TERM` | B | Error | Local at-code in a `C_CODE_PHRASE` code list has no term definition |
+| `UNRESOLVED_INTERNAL_REF` | B | Warning | `ARCHETYPE_INTERNAL_REF` `target_path` does not point at a node |
 | `DRAFT_LIFECYCLE` | C | Warning | Template not in `published` state |
 | `UNSTABLE_ARCHETYPE_VERSION` | C | Warning | Archetype reference uses `v0` |
 | `PROHIBITED_NODE_IN_TREE` | C | Warning | Node with `max=0` is included in the tree |

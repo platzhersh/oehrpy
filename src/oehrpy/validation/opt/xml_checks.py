@@ -24,6 +24,7 @@ from .issue_codes import (
     XML_ENCODING_ISSUE,
     XML_WRONG_NAMESPACE,
 )
+from .names import name_key
 from .rm_types import is_known_rm_type, suggest_rm_type
 
 # OPT 1.4 expected namespace
@@ -488,72 +489,103 @@ def check_archetype_ids(root: Element, ns: dict[str, str]) -> list[IssueData]:
     return issues
 
 
+def _local(tag: object) -> str:
+    return tag.split("}")[-1] if isinstance(tag, str) else ""
+
+
+_XSI_TYPE = "{http://www.w3.org/2001/XMLSchema-instance}type"
+
+
+def _child_value(element: Element, tag: str) -> str | None:
+    child = _find_child(element, tag)
+    if child is not None and child.text and child.text.strip():
+        return child.text.strip()
+    return None
+
+
 def check_duplicate_node_ids(root: Element, ns: dict[str, str]) -> list[IssueData]:
-    """Detect duplicate node_id values within each archetype scope."""
+    """Detect sibling nodes that reuse an at-code and can't be told apart.
+
+    Templates reuse at-codes on purpose: a cloned ELEMENT, or the 1-, 5- and
+    10-minute Apgar events, are siblings under one attribute that share a node
+    ID and differ by their name constraint. That is valid. A reused at-code is
+    only an error when the siblings conflict on RM type, or when no name
+    constraint distinguishes them (a CDR cannot address them separately).
+
+    The same at-code at *different* paths (for example inside two clones of a
+    CLUSTER) is the normal result of cloning and is not reported.
+    """
     issues: list[IssueData] = []
 
-    def _collect_in_scope(
-        element: Element,
-        current_archetype: str | None,
-        scope_node_ids: dict[str, str | None],
-    ) -> None:
-        """Recursively collect node_ids within archetype scopes."""
-        # Check if this element starts a new archetype scope
-        arch_id_el = _find_child(element, "archetype_id")
-        if arch_id_el is not None:
-            val_el = _find_child(arch_id_el, "value")
-            if val_el is not None and val_el.text and val_el.text.strip():
-                # New archetype scope - start fresh tracking
-                new_archetype = val_el.text.strip()
-                new_scope: dict[str, str | None] = {}
-                # Process this scope's node_id
-                _process_node_id(element, new_archetype, new_scope, issues, ns)
-                # Recurse into children with the new scope
-                for child in element:
-                    _collect_in_scope(child, new_archetype, new_scope)
-                return
+    def _walk(element: Element, archetype_id: str | None) -> None:
+        arch_el = _find_child(element, "archetype_id")
+        if arch_el is not None:
+            archetype_id = _child_value(arch_el, "value") or archetype_id
 
-        # Same scope - check node_id
-        if current_archetype is not None:
-            _process_node_id(element, current_archetype, scope_node_ids, issues, ns)
+        if _local(element.tag) == "attributes" and archetype_id is not None:
+            _check_siblings(element, archetype_id, issues)
 
-        # Recurse into children
         for child in element:
-            _collect_in_scope(child, current_archetype, scope_node_ids)
+            _walk(child, archetype_id)
 
     definition = _find_child(root, "definition")
     if definition is not None:
-        _collect_in_scope(definition, None, {})
+        _walk(definition, None)
 
     return issues
 
 
-def _process_node_id(
-    element: Element,
-    archetype_id: str,
-    scope_ids: dict[str, str | None],
-    issues: list[IssueData],
-    ns: dict[str, str],
-) -> None:
-    """Check a single element's node_id for duplicates within its scope."""
-    node_id_el = _find_child(element, "node_id")
-    if node_id_el is not None and node_id_el.text and node_id_el.text.strip():
-        nid = node_id_el.text.strip()
-        if not nid:
-            return
+def _check_siblings(attribute: Element, archetype_id: str, issues: list[IssueData]) -> None:
+    """Report at-codes reused by indistinguishable children of one attribute."""
+    groups: dict[str, list[Element]] = {}
+    for child in attribute:
+        if _local(child.tag) != "children":
+            continue
+        # Archetype roots are identified by their archetype ID, not node_id;
+        # DUPLICATE_CONSTRAINT_NAME covers repeated roots.
+        if child.get(_XSI_TYPE, "").split(":")[-1] == "C_ARCHETYPE_ROOT":
+            continue
+        nid = _child_value(child, "node_id")
+        if nid:
+            groups.setdefault(nid, []).append(child)
 
-        if nid in scope_ids:
+    attr_name = _child_value(attribute, "rm_attribute_name") or "?"
+    for nid, nodes in groups.items():
+        if len(nodes) < 2:
+            continue
+
+        rm_types = sorted({_child_value(n, "rm_type_name") or "?" for n in nodes})
+        if len(rm_types) > 1:
             issues.append(
                 _make_issue(
                     DUPLICATE_NODE_ID,
-                    f"Duplicate node_id '{nid}' within archetype scope '{archetype_id}'.",
+                    f"node_id '{nid}' is used for different RM types "
+                    f"({', '.join(rm_types)}) under attribute '{attr_name}' "
+                    f"in archetype '{archetype_id}'.",
                     node_id=nid,
                     archetype_id=archetype_id,
-                    suggestion="Each node_id must be unique within its archetype scope.",
+                    suggestion="An at-code identifies one node definition; give each node "
+                    "its own at-code.",
                 )
             )
-        else:
-            scope_ids[nid] = archetype_id
+            continue
+
+        keys = [name_key(n) for n in nodes]
+        if None not in keys and len(set(keys)) == len(keys):
+            continue  # clones told apart by their name constraints
+
+        issues.append(
+            _make_issue(
+                DUPLICATE_NODE_ID,
+                f"{len(nodes)} nodes under attribute '{attr_name}' in archetype "
+                f"'{archetype_id}' share node_id '{nid}' and no name constraint "
+                "tells them apart.",
+                node_id=nid,
+                archetype_id=archetype_id,
+                suggestion="Give each copy a distinct name constraint (rename it in the "
+                "template editor), or remove the duplicate.",
+            )
+        )
 
 
 def check_rm_type_names(root: Element, ns: dict[str, str]) -> list[IssueData]:
