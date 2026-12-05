@@ -106,14 +106,22 @@ def _xpath_step(element: Element, siblings: list[Element]) -> str:
     return tag
 
 
+def _join(path: str, step: str) -> str:
+    return f"{path}/{step}" if path else step
+
+
 def iter_term_texts_in_context(root: Element) -> Iterator[TermText]:
     """Yield every term text in any language and either form, with its code, archetype and xpath.
 
     A term belongs to the nearest enclosing archetype root (the element that declares an
     ``archetype_id``). Terms outside any archetype root, such as a template-level ``ontology``,
-    belong to the root archetype of the ``definition``. The xpath points at the term element
-    (``term_definitions`` in the standard form, its ``items`` child in the nested form), e.g.
-    ``/template/definition/attributes[2]/children/term_definitions[@code='at0012']``.
+    belong to the root archetype of the ``definition``.
+
+    The xpath points at the term element (``term_definitions`` in the standard form, its
+    ``items`` child in the nested form). Inside an archetype root it is relative to that root,
+    e.g. ``term_definitions[@code='at0012']``: absolute paths through deeply nested templates
+    are too long to read, and the archetype id already says which root. Outside any archetype
+    root it is absolute, e.g. ``/template/ontology/term_definitions[@code='at0000']``.
     """
     default_archetype: str | None = None
     for child in root:
@@ -127,7 +135,10 @@ def iter_term_texts_in_context(root: Element) -> Iterator[TermText]:
     ]
     while stack:
         element, archetype, path = stack.pop()
-        archetype = _archetype_id_of(element) or archetype
+        own_archetype = _archetype_id_of(element)
+        if own_archetype:
+            archetype = own_archetype
+            path = ""  # paths below an archetype root are relative to it
         children = [child for child in element if isinstance(child.tag, str)]
         if _local(element.tag) == "term_definitions":
             code = element.get("code")
@@ -140,11 +151,11 @@ def iter_term_texts_in_context(root: Element) -> Iterator[TermText]:
                     if _local(item.tag) == "items":
                         text = _term_text(item)
                         if text:
-                            item_path = f"{path}/{_xpath_step(item, children)}"
+                            item_path = _join(path, _xpath_step(item, children))
                             yield TermText(text, item.get("code"), archetype, item_path)
             continue
         stack.extend(
-            (child, archetype, f"{path}/{_xpath_step(child, children)}")
+            (child, archetype, _join(path, _xpath_step(child, children)))
             for child in reversed(children)
         )
 

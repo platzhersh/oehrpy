@@ -212,22 +212,29 @@ class TestTermContext:
             ),
             ("Encounter", "at0000", "openEHR-EHR-COMPOSITION.encounter.v1"),
         ]
+        # Relative to the archetype root that declares the term.
         assert [t.xpath for t in terms] == [
-            "/template/definition/attributes/children[1]/term_definitions[@code='at0012']",
-            "/template/definition/attributes/children[2]"
-            "/term_definitions[@language='en']/items[@code='at0178']",
-            "/template/definition/term_definitions[@code='at0000']",
+            "term_definitions[@code='at0012']",
+            "term_definitions[@language='en']/items[@code='at0178']",
+            "term_definitions[@code='at0000']",
         ]
 
-    def test_xpaths_resolve_to_the_term_elements(self) -> None:
+    def test_xpaths_resolve_within_their_archetype_root(self) -> None:
         root = fromstring(TWO_ARCHETYPES_SAME_NAME)
         ns = "{http://schemas.openehr.org/v1}"
+        archetype_roots = {
+            el.findtext(f"{ns}archetype_id/{ns}value"): el
+            for el in root.iter()
+            if el.find(f"{ns}archetype_id") is not None
+        }
         for term in iter_term_texts_in_context(root):
-            # ElementTree paths are relative to the root and need the namespace on each tag.
-            relative = term.xpath.removeprefix("/template/")
-            steps = [ns + step for step in relative.split("/")]
-            found = root.findall("/".join(steps))
-            assert len(found) == 1, term.xpath
+            base = archetype_roots[term.archetype_id]
+            path = "/".join(ns + step for step in term.xpath.split("/"))
+            assert len(base.findall(path)) == 1, term.xpath
+
+    def test_xpath_outside_an_archetype_root_is_absolute(self) -> None:
+        terms = list(iter_term_texts_in_context(fromstring(PREFIX + STANDARD_ONTOLOGY)))
+        assert [t.xpath for t in terms] == ["/template/ontology/term_definitions[@code='at0000']"]
 
     def test_template_level_ontology_belongs_to_the_root_archetype(self) -> None:
         terms = list(iter_term_texts_in_context(fromstring(PREFIX + NESTED_ONTOLOGY)))
@@ -242,4 +249,4 @@ class TestTermContext:
             ("openEHR-EHR-INSTRUCTION.medication_order.v3", "at0012"),
             ("openEHR-EHR-CLUSTER.therapeutic_direction.v1", "at0178"),
         }
-        assert all(w.xpath and w.xpath.startswith("/template/definition/") for w in warnings)
+        assert all(w.xpath and w.xpath.startswith("term_definitions") for w in warnings)
