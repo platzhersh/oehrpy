@@ -3,16 +3,16 @@ version: '3.8'
 services:
   postgres:
     image: ehrbase/ehrbase-v2-postgres:16.2
+    # The image's init script creates the ehrbase database and roles itself
+    # (admin "ehrbase", app "ehrbase_restricted"). Don't set POSTGRES_DB or
+    # EHRBASE_USER=ehrbase here: both make that script fail on a duplicate.
     environment:
-      POSTGRES_DB: ehrbase
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
-      EHRBASE_USER: ehrbase
-      EHRBASE_PASSWORD: ehrbase
     ports:
       - "5433:5432"
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres || exit 0"]
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
       interval: 5s
       timeout: 5s
       retries: 10
