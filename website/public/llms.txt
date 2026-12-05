@@ -1,0 +1,34 @@
+# oehrpy
+
+> oehrpy (pronounced "o-air-pie") is a Python SDK for openEHR. It provides type-safe Pydantic v2 classes for the openEHR Reference Model 1.1.0, template-specific composition builders (FLAT format), an async REST client for openEHR CDRs (EHRBase and FerroEHR), and a fluent AQL query builder. Requires Python 3.10+. Install with `pip install oehrpy`; import as `oehrpy`.
+
+Key facts for agents:
+- RM classes use UPPERCASE names matching the openEHR spec (e.g. `DV_QUANTITY`, `CODE_PHRASE`).
+- FLAT paths must come from the Web Template JSON, not from OPT XML (the OPT parser extracts metadata only).
+- The REST client is async (httpx) and implements ITS-REST 1.1.0; vendor differences live in adapters (`EHRBaseClient`, `FerroEHRClient`), created via `create_client(server_type=...)`.
+
+## Documentation
+
+- [Getting started](https://oehrpy.dev/docs.html): installation, quick start, overview
+- [Reference Model](https://oehrpy.dev/docs/reference-model.html): RM classes, data types, validation
+- [Serialization](https://oehrpy.dev/docs/serialization.html): canonical JSON and FLAT format
+- [Templates](https://oehrpy.dev/docs/templates.html): OPT parsing and template builders
+- [CDR client](https://oehrpy.dev/docs/ehrbase-client.html): EHR, composition, contribution and template operations
+- [Supported CDRs](https://oehrpy.dev/docs/supported-cdrs.html): EHRBase and FerroEHR adapters, authentication
+- [AQL query builder](https://oehrpy.dev/docs/aql.html)
+- [Validation](https://oehrpy.dev/docs/validation.html): OPT validation before CDR upload
+- [openEHR workflow overview](https://oehrpy.dev/workflow.html): where oehrpy fits in the openEHR data lifecycle
+
+## Source and project
+
+- [README](https://github.com/platzhersh/oehrpy/blob/main/README.md): installation, features, examples
+- [GitHub repository](https://github.com/platzhersh/oehrpy)
+- [PyPI package](https://pypi.org/project/oehrpy/)
+- [Changelog](https://github.com/platzhersh/oehrpy/blob/main/CHANGELOG.md)
+- [Architecture decision records](https://github.com/platzhersh/oehrpy/tree/main/docs/adr): rationale for FLAT paths, vendor adapters, RM 1.1.0 support
+- [FLAT format versions](https://github.com/platzhersh/oehrpy/blob/main/docs/FLAT_FORMAT_VERSIONS.md): differences between EHRBase FLAT formats
+
+## Optional
+
+- [Web tools](https://oehrpy.dev/explorer.html): in-browser explorer, [converter](https://oehrpy.dev/converter.html) and [validator](https://oehrpy.dev/validator.html)
+- [VS Code extension](https://oehrpy.dev/vscode.html)
