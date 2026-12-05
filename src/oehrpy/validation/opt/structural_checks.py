@@ -268,6 +268,7 @@ def check_term_name_special_chars(root: Element, ns: dict[str, str]) -> list[Iss
                     SPECIAL_CHARS_IN_NAME,
                     f"Term name '{term.text}' contains characters "
                     "(/, \\, |, :) that complicate FLAT paths.",
+                    xpath=term.xpath,
                     node_id=term.code,
                     archetype_id=term.archetype_id,
                 )

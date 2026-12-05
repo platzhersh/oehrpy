@@ -70,11 +70,12 @@ def collect_term_definitions(root: Element, language: str = "en") -> dict[str, s
 
 
 class TermText(NamedTuple):
-    """A term's text with the archetype and at-code it belongs to."""
+    """A term's text with the archetype, at-code and XML location it belongs to."""
 
     text: str
     code: str | None
     archetype_id: str | None
+    xpath: str
 
 
 def _archetype_id_of(element: Element) -> str | None:
@@ -88,12 +89,31 @@ def _archetype_id_of(element: Element) -> str | None:
     return None
 
 
+def _xpath_step(element: Element, siblings: list[Element]) -> str:
+    """One XPath step for ``element`` among its parent's ``siblings``, namespace-free.
+
+    Term elements are addressed by their ``code`` (or nested-form ``language``) attribute;
+    other elements get a 1-based position only when their tag repeats among the siblings.
+    """
+    tag = _local(element.tag)
+    for attr in ("code", "language"):
+        value = element.get(attr)
+        if tag in ("term_definitions", "items") and value:
+            return f"{tag}[@{attr}='{value}']"
+    same = [sib for sib in siblings if _local(sib.tag) == tag]
+    if len(same) > 1:
+        return f"{tag}[{same.index(element) + 1}]"
+    return tag
+
+
 def iter_term_texts_in_context(root: Element) -> Iterator[TermText]:
-    """Yield every term text in any language and either form, with its code and archetype.
+    """Yield every term text in any language and either form, with its code, archetype and xpath.
 
     A term belongs to the nearest enclosing archetype root (the element that declares an
     ``archetype_id``). Terms outside any archetype root, such as a template-level ``ontology``,
-    belong to the root archetype of the ``definition``.
+    belong to the root archetype of the ``definition``. The xpath points at the term element
+    (``term_definitions`` in the standard form, its ``items`` child in the nested form), e.g.
+    ``/template/definition/attributes[2]/children/term_definitions[@code='at0012']``.
     """
     default_archetype: str | None = None
     for child in root:
@@ -102,25 +122,30 @@ def iter_term_texts_in_context(root: Element) -> Iterator[TermText]:
             break
 
     # Iterative walk in document order: OPTs can be deeply nested.
-    stack: list[tuple[Element, str | None]] = [(root, default_archetype)]
+    stack: list[tuple[Element, str | None, str]] = [
+        (root, default_archetype, "/" + _local(root.tag))
+    ]
     while stack:
-        element, archetype = stack.pop()
+        element, archetype, path = stack.pop()
         archetype = _archetype_id_of(element) or archetype
+        children = [child for child in element if isinstance(child.tag, str)]
         if _local(element.tag) == "term_definitions":
             code = element.get("code")
             if code:
                 text = _term_text(element)
                 if text:
-                    yield TermText(text, code, archetype)
+                    yield TermText(text, code, archetype, path)
             else:
-                for item in element:
+                for item in children:
                     if _local(item.tag) == "items":
                         text = _term_text(item)
                         if text:
-                            yield TermText(text, item.get("code"), archetype)
+                            item_path = f"{path}/{_xpath_step(item, children)}"
+                            yield TermText(text, item.get("code"), archetype, item_path)
             continue
         stack.extend(
-            (child, archetype) for child in reversed(element) if isinstance(child.tag, str)
+            (child, archetype, f"{path}/{_xpath_step(child, children)}")
+            for child in reversed(children)
         )
 
 
