@@ -10,6 +10,7 @@ from collections import Counter
 from typing import Literal
 from xml.etree.ElementTree import Element
 
+from .flat_impact import to_flat_segment
 from .issue_codes import (
     ARCHETYPE_OVERUSE,
     CONCEPT_SPECIAL_CHARS,
@@ -23,7 +24,7 @@ from .issue_codes import (
     UNCONSTRAINED_ARCHETYPE_SLOT,
     UNSTABLE_ARCHETYPE_VERSION,
 )
-from .term_definitions import has_nested_term_definitions, iter_term_texts
+from .term_definitions import has_nested_term_definitions, iter_term_texts_in_context
 
 IssueData = dict[str, str | None]
 
@@ -194,11 +195,12 @@ def check_concept_special_chars(root: Element, ns: dict[str, str]) -> list[Issue
             _make_issue(
                 CONCEPT_SPECIAL_CHARS,
                 f"Template concept '{concept}' contains special characters "
-                "that will be transformed in FLAT path prefix.",
+                f"and maps to FLAT prefix '{to_flat_segment(concept)}'.",
                 xpath="/template/concept",
                 suggestion=(
                     "EHRBase derives the FLAT path prefix from the concept name. "
-                    "Verify the derived path after upload."
+                    "After upload, confirm it with the Web Template or a generated example "
+                    "(EHRBaseClient.get_template_example, detail_level=medium)."
                 ),
             )
         )
@@ -259,13 +261,15 @@ def check_term_name_special_chars(root: Element, ns: dict[str, str]) -> list[Iss
     """Warn about term definition names with FLAT-path-problematic characters."""
     issues: list[IssueData] = []
 
-    for text in iter_term_texts(root):
-        if FLAT_PATH_SPECIAL_CHARS.search(text):
+    for term in iter_term_texts_in_context(root):
+        if FLAT_PATH_SPECIAL_CHARS.search(term.text):
             issues.append(
                 _make_issue(
                     SPECIAL_CHARS_IN_NAME,
-                    f"Term name '{text}' contains characters "
+                    f"Term name '{term.text}' contains characters "
                     "(/, \\, |, :) that complicate FLAT paths.",
+                    node_id=term.code,
+                    archetype_id=term.archetype_id,
                 )
             )
 

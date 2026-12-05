@@ -21,6 +21,7 @@ here; :func:`has_nested_term_definitions` lets a check warn about the nested one
 from __future__ import annotations
 
 from collections.abc import Iterator
+from typing import NamedTuple
 from xml.etree.ElementTree import Element
 
 
@@ -68,20 +69,65 @@ def collect_term_definitions(root: Element, language: str = "en") -> dict[str, s
     return dict(iter_terms(root, language))
 
 
-def iter_term_texts(root: Element) -> Iterator[str]:
-    """Yield the text of every term in any language and either form."""
-    for el in root.iter():
-        if _local(el.tag) == "term_definitions":
-            if el.get("code"):
-                text = _term_text(el)
+class TermText(NamedTuple):
+    """A term's text with the archetype and at-code it belongs to."""
+
+    text: str
+    code: str | None
+    archetype_id: str | None
+
+
+def _archetype_id_of(element: Element) -> str | None:
+    """The ``archetype_id/value`` declared directly on ``element``, if any."""
+    for child in element:
+        if _local(child.tag) != "archetype_id":
+            continue
+        for val in child:
+            if _local(val.tag) == "value" and val.text and val.text.strip():
+                return val.text.strip()
+    return None
+
+
+def iter_term_texts_in_context(root: Element) -> Iterator[TermText]:
+    """Yield every term text in any language and either form, with its code and archetype.
+
+    A term belongs to the nearest enclosing archetype root (the element that declares an
+    ``archetype_id``). Terms outside any archetype root, such as a template-level ``ontology``,
+    belong to the root archetype of the ``definition``.
+    """
+    default_archetype: str | None = None
+    for child in root:
+        if _local(child.tag) == "definition":
+            default_archetype = _archetype_id_of(child)
+            break
+
+    # Iterative walk in document order: OPTs can be deeply nested.
+    stack: list[tuple[Element, str | None]] = [(root, default_archetype)]
+    while stack:
+        element, archetype = stack.pop()
+        archetype = _archetype_id_of(element) or archetype
+        if _local(element.tag) == "term_definitions":
+            code = element.get("code")
+            if code:
+                text = _term_text(element)
                 if text:
-                    yield text
+                    yield TermText(text, code, archetype)
             else:
-                for item in el:
+                for item in element:
                     if _local(item.tag) == "items":
                         text = _term_text(item)
                         if text:
-                            yield text
+                            yield TermText(text, item.get("code"), archetype)
+            continue
+        stack.extend(
+            (child, archetype) for child in reversed(element) if isinstance(child.tag, str)
+        )
+
+
+def iter_term_texts(root: Element) -> Iterator[str]:
+    """Yield the text of every term in any language and either form."""
+    for term in iter_term_texts_in_context(root):
+        yield term.text
 
 
 def has_nested_term_definitions(root: Element) -> bool:
