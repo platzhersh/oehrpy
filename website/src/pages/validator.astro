@@ -1005,6 +1005,7 @@ async function runFlatValidationFlow() {
 // repeat counter.
 var LEVEL_ORDER = { error: 0, warning: 1, info: 2 };
 var LEVEL_LABEL = { error: 'Errors', warning: 'Warnings', info: 'Info' };
+var LEVEL_SR = { error: 'Error:', warning: 'Warning:', info: 'Info:' };
 var LEVEL_ICON = {
   error: '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="currentColor"/><path d="M5.5 5.5l5 5M10.5 5.5l-5 5" stroke="var(--bg)" stroke-width="1.6" stroke-linecap="round"/></svg>',
   warning: '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 1.5l7 12.5H1z" fill="currentColor" stroke="currentColor" stroke-linejoin="round"/><path d="M8 6v3.5" stroke="var(--bg)" stroke-width="1.6" stroke-linecap="round"/><circle cx="8" cy="11.8" r="0.9" fill="var(--bg)"/></svg>',
@@ -1061,7 +1062,25 @@ function renderConsole(items, summary) {
   drawConsoleList();
 }
 
+// Redrawing replaces the level buttons and group headers, so put keyboard
+// focus back on the control that had it.
 function drawConsoleList() {
+  var active = document.activeElement;
+  var level = active && active.getAttribute ? active.getAttribute('data-level') : null;
+  var group = active && active.getAttribute ? active.getAttribute('data-group') : null;
+  renderConsoleList();
+  var target = null;
+  if (level) target = document.querySelector('#level-filters [data-level="' + level + '"]');
+  if (group) {
+    var heads = document.querySelectorAll('#console-list [data-group]');
+    for (var i = 0; i < heads.length; i++) {
+      if (heads[i].getAttribute('data-group') === group) { target = heads[i]; break; }
+    }
+  }
+  if (target) target.focus();
+}
+
+function renderConsoleList() {
   var items = consoleState.items;
   var counts = { error: 0, warning: 0, info: 0 };
   items.forEach(function(it) { counts[it.level]++; });
@@ -1132,6 +1151,7 @@ function groupRow(g) {
   return '<div class="log-row log-group-head log-' + first.level + '" data-group="' + escHtml(g.key) + '" role="button" tabindex="0" aria-expanded="' + open + '">' +
     '<span class="log-caret' + (open ? ' open' : '') + '">&#9656;</span>' +
     '<span class="log-icon">' + LEVEL_ICON[first.level] + '</span>' +
+    '<span class="sr-only">' + LEVEL_SR[first.level] + '</span>' +
     '<div class="log-body"><div class="log-line">' + label + '</div></div>' +
     '<div class="log-meta">' +
       (first.category ? '<span class="log-cat">' + escHtml(first.category.replace(/_/g, ' ')) + '</span>' : '') +
@@ -1158,6 +1178,7 @@ function logRow(it, count, nested, group) {
   if (count > 1) meta += '<span class="log-count">' + count + '</span>';
   return '<div class="log-row log-' + it.level + (nested ? ' nested' : '') + '">' +
     '<span class="log-icon">' + LEVEL_ICON[it.level] + '</span>' +
+    '<span class="sr-only">' + LEVEL_SR[it.level] + '</span>' +
     '<div class="log-body">' +
       '<div class="log-line">' + line + '</div>' +
       hint +
