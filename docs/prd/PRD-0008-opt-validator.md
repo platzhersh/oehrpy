@@ -180,7 +180,7 @@ Orphan terminology bindings (binding for a node that no longer exists in the tre
 
 Any node with `occurrences/lower >= 1` (mandatory) must have:
 - A non-empty `name` or a term definition that resolves to a non-empty name
-- A consistent `rm_type_name` that is valid for its position in the RM hierarchy
+- A consistent `rm_type_name` that is valid for its position in the RM hierarchy (implemented as the `UNKNOWN_RM_ATTRIBUTE`, `INVALID_ATTRIBUTE_CHILD_TYPE` and `ATTRIBUTE_KIND_MISMATCH` warnings, checked against the official BMM)
 
 Mandatory nodes missing names will produce builder methods that cannot be called, breaking code generation.
 
@@ -401,6 +401,9 @@ All validation issues use namespaced codes for programmatic handling:
 | `MANDATORY_NODE_NO_NAME` | B | Error | Required node (min>=1) has no resolvable name |
 | `MISSING_CODE_LIST_TERM` | B | Error | Local at-code in a `C_CODE_PHRASE` code list has no term definition |
 | `UNRESOLVED_INTERNAL_REF` | B | Warning | `ARCHETYPE_INTERNAL_REF` `target_path` does not point at a node |
+| `UNKNOWN_RM_ATTRIBUTE` | B | Warning | Constrained attribute is not a property of the RM type (own or inherited), checked against the RM 1.1.0 BMM |
+| `INVALID_ATTRIBUTE_CHILD_TYPE` | B | Warning | Child `rm_type_name` is not the attribute's RM type or a subtype |
+| `ATTRIBUTE_KIND_MISMATCH` | B | Warning | `C_MULTIPLE_ATTRIBUTE` on a single-valued RM property, or `C_SINGLE_ATTRIBUTE` on a container |
 | `DRAFT_LIFECYCLE` | C | Warning | Template not in `published` state |
 | `UNSTABLE_ARCHETYPE_VERSION` | C | Warning | Archetype reference uses `v0` |
 | `PROHIBITED_NODE_IN_TREE` | C | Warning | Node with `max=0` is included in the tree |

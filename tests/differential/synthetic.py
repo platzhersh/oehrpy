@@ -93,6 +93,17 @@ def _wrong_namespace(xml: str) -> str:
     )
 
 
+def _replace_first(old: str, new: str) -> Callable[[str], str]:
+    """Replace the first occurrence of ``old`` (which must exist) with ``new``."""
+
+    def edit(xml: str) -> str:
+        if old not in xml:
+            raise ValueError(f"{old!r} not found in fixture")
+        return xml.replace(old, new, 1)
+
+    return edit
+
+
 # (name, description, expected, edit applied after renaming)
 _CASES: list[tuple[str, str, Literal["accept", "reject"], Callable[[str], str] | None]] = [
     ("valid", "Unchanged fixture (minimal valid OPT)", "accept", None),
@@ -122,6 +133,32 @@ _CASES: list[tuple[str, str, Literal["accept", "reject"], Callable[[str], str] |
         "template_id repeated beyond upper bound 1",
         "reject",
         _duplicate_top_level("template_id"),
+    ),
+    (
+        "unknown_rm_attribute",
+        "DV_TEXT constrains an attribute 'valuee' it does not have (RM model, not in the schedule)",
+        "reject",
+        _replace_first(
+            "<rm_attribute_name>value</rm_attribute_name>",
+            "<rm_attribute_name>valuee</rm_attribute_name>",
+        ),
+    ),
+    (
+        "wrong_child_type",
+        "A CLUSTER under the DV_TEXT position of 'name' (RM model, not in the schedule)",
+        "reject",
+        _replace_first(
+            "<rm_type_name>DV_TEXT</rm_type_name>", "<rm_type_name>CLUSTER</rm_type_name>"
+        ),
+    ),
+    (
+        "wrong_attribute_kind",
+        "Single-valued DV_TEXT.value declared as C_MULTIPLE_ATTRIBUTE (RM model, not in the schedule)",
+        "reject",
+        _replace_first(
+            '<attributes xsi:type="C_SINGLE_ATTRIBUTE">\n          <rm_attribute_name>value',
+            '<attributes xsi:type="C_MULTIPLE_ATTRIBUTE">\n          <rm_attribute_name>value',
+        ),
     ),
     ("not_well_formed", "Mismatched closing tag", "reject", _not_well_formed),
     ("wrong_namespace", "Root element not in the OPT 1.4 namespace", "reject", _wrong_namespace),
