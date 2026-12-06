@@ -111,3 +111,15 @@ has 13 more false positives, all `DUPLICATE_NODE_ID` on renamed clones.
 agree_accept, 7 agree_reject, 1 false positive (the empty `template_id`
 above), 1 false negative (`DV_SCALE`), 0 inconclusive. Exactly the six cases
 listed above changed outcome.
+
+**RM model checks.** Three more synthetic cases (`unknown_rm_attribute`,
+`wrong_child_type`, `wrong_attribute_kind`) break the RM, not the conformance
+schedule, so "reject" is what the RM says. EHRBase 2.26.0 accepts all three,
+including a `CLUSTER` where a `DV_TEXT` belongs. That is why the BMM-based
+checks (`UNKNOWN_RM_ATTRIBUTE`, `INVALID_ATTRIBUTE_CHILD_TYPE`,
+`ATTRIBUTE_KIND_MISMATCH`) are warnings. Run on the corpus they report 10
+issues in 2 templates, all `UNKNOWN_RM_ATTRIBUTE`: nine `ISM_TRANSITION.name`
+(the RM class has no `name`) and one `ELEMENT.null_flavor`
+(a typo for `null_flavour`). No type or kind mismatches. With
+`INVALID_ATTRIBUTE_CHILD_TYPE` first set to error, `wrong_child_type` was a
+false positive against EHRBase; that decided the severity.

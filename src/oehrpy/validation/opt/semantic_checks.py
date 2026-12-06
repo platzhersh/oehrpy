@@ -6,15 +6,20 @@ and mandatory node name coverage.
 
 from __future__ import annotations
 
+import difflib
 import re
 from typing import Literal
 from xml.etree.ElementTree import Element
 
+from .bmm import base_type, load_rm_model
 from .issue_codes import (
+    ATTRIBUTE_KIND_MISMATCH,
+    INVALID_ATTRIBUTE_CHILD_TYPE,
     MANDATORY_NODE_NO_NAME,
     MISSING_CODE_LIST_TERM,
     MISSING_TERM_DEF,
     ORPHAN_TERMINOLOGY_BINDING,
+    UNKNOWN_RM_ATTRIBUTE,
     UNKNOWN_TERMINOLOGY_ID,
     UNRESOLVED_INTERNAL_REF,
 )
@@ -505,6 +510,102 @@ def check_internal_refs(root: Element, ns: dict[str, str]) -> list[IssueData]:
     return issues
 
 
+def check_rm_model(root: Element, ns: dict[str, str]) -> list[IssueData]:
+    """Check attributes and their children against the openEHR RM (BMM).
+
+    For every constrained object whose ``rm_type_name`` is an RM class, each
+    ``<attributes>`` entry is checked for:
+
+    * UNKNOWN_RM_ATTRIBUTE: the attribute is not a property of the class (own
+      or inherited), e.g. ``ELEMENT.null_flavor`` for ``null_flavour``.
+    * INVALID_ATTRIBUTE_CHILD_TYPE: a child's type is not the attribute's
+      declared type or one of its descendants, e.g. a ``DV_TEXT`` under
+      ``DV_QUANTITY.magnitude``.
+    * ATTRIBUTE_KIND_MISMATCH: ``C_MULTIPLE_ATTRIBUTE`` on a single-valued
+      property, or ``C_SINGLE_ATTRIBUTE`` on a container.
+
+    Types that are not RM classes (primitives such as ``STRING``) and open
+    generic parameters (``EVENT.data``) are not checked.
+    """
+    issues: list[IssueData] = []
+    definition = _find_child(root, "definition")
+    if definition is None:
+        return issues
+    model = load_rm_model()
+    parents = _parent_map(definition)
+
+    for node in definition.iter():
+        owner_type = base_type(_child_text(node, "rm_type_name") or "")
+        if not model.has_class(owner_type):
+            continue
+        properties = model.properties(owner_type)
+        for attribute in node:
+            if _local_name(attribute) != "attributes":
+                continue
+            name = _child_text(attribute, "rm_attribute_name")
+            if name is None:
+                continue
+            arch_root = _archetype_root_of(node, parents)
+            arch_id = _archetype_id_of(arch_root) if arch_root is not None else None
+            node_id = _child_text(node, "node_id")
+            where = f"{owner_type}.{name}"
+            prop = properties.get(name)
+            if prop is None:
+                close = difflib.get_close_matches(name, properties, n=1)
+                hint = f" Did you mean '{close[0]}'?" if close else ""
+                issues.append(
+                    _make_issue(
+                        UNKNOWN_RM_ATTRIBUTE,
+                        f"'{name}' is not an attribute of RM type {owner_type}.{hint}",
+                        severity="warning",
+                        node_id=node_id,
+                        archetype_id=arch_id,
+                        suggestion=f"Remove the constraint on {where}"
+                        + (f" or rename it to '{close[0]}'." if close else "."),
+                    )
+                )
+                continue
+
+            kind = _xsi_type(attribute)
+            if (kind == "C_MULTIPLE_ATTRIBUTE" and not prop.is_container) or (
+                kind == "C_SINGLE_ATTRIBUTE" and prop.is_container
+            ):
+                expected = "multiple" if prop.is_container else "single"
+                issues.append(
+                    _make_issue(
+                        ATTRIBUTE_KIND_MISMATCH,
+                        f"{where} is a {expected}-valued attribute in the RM but the template "
+                        f"declares it as {kind}.",
+                        severity="warning",
+                        node_id=node_id,
+                        archetype_id=arch_id,
+                        suggestion=f"Declare {where} as a {expected}-valued attribute.",
+                    )
+                )
+
+            if prop.type is None or not model.has_class(prop.type):
+                continue
+            for child in attribute:
+                if _local_name(child) != "children":
+                    continue
+                child_type = base_type(_child_text(child, "rm_type_name") or "")
+                if not model.has_class(child_type) or model.conforms_to(child_type, prop.type):
+                    continue
+                issues.append(
+                    _make_issue(
+                        INVALID_ATTRIBUTE_CHILD_TYPE,
+                        f"{child_type} is not allowed under {where}: the RM declares it as "
+                        f"{prop.type}.",
+                        severity="warning",
+                        node_id=_child_text(child, "node_id"),
+                        archetype_id=arch_id,
+                        suggestion=f"Use {prop.type} or one of its subtypes.",
+                    )
+                )
+
+    return issues
+
+
 def run_semantic_checks(
     root: Element,
     ns: dict[str, str],
@@ -526,4 +627,5 @@ def run_semantic_checks(
     issues.extend(check_mandatory_node_names(root, ns, language))
     issues.extend(check_code_list_terms(root, ns, language))
     issues.extend(check_internal_refs(root, ns))
+    issues.extend(check_rm_model(root, ns))
     return issues
