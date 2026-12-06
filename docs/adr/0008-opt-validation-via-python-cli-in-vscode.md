@@ -91,9 +91,10 @@ New settings: `oehrpy.enableOptValidation` (default `true`),
 
 ### Neutral
 
-- A future enhancement could have the Python `OPTValidationIssue` carry source
-  line/column (e.g. via `lxml` `sourceline`), which both the CLI and the
-  extension would benefit from; tracked separately.
+- **Update:** `OPTValidationIssue` now carries `line` and `column` (1-based, the
+  start tag of the matching element), parsed with expat so `lxml` is not needed.
+  The extension uses them when present and keeps the identifier search for
+  older `oehrpy` versions.
 
 ## Alternatives Considered
 

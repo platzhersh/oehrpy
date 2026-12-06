@@ -118,6 +118,8 @@ def _print_text_result(
         print("-" * 40)
         for issue in errors:
             print(f"  [{issue.code}] {issue.message}")
+            if issue.line:
+                print(f"    line: {issue.line}")
             if issue.xpath:
                 print(f"    at: {issue.xpath}")
             if issue.suggestion:

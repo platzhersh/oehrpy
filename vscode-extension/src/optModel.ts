@@ -19,6 +19,9 @@ export interface OptIssue {
   node_id: string | null;
   archetype_id: string | null;
   suggestion: string | null;
+  /** 1-based position of the element's start tag; absent from older oehrpy versions. */
+  line?: number | null;
+  column?: number | null;
 }
 
 export interface OptValidationResult {
@@ -64,18 +67,44 @@ export function classifyOptDocument(fileName: string, text: string): boolean {
   );
 }
 
+/** Character offset of the start of 1-based `line`, or null if the text is shorter. */
+function lineStartOffset(text: string, line: number): number | null {
+  let offset = 0;
+  for (let current = 1; current < line; current++) {
+    const next = text.indexOf("\n", offset);
+    if (next === -1) {
+      return null;
+    }
+    offset = next + 1;
+  }
+  return offset;
+}
+
 /**
  * Find the character offset range of the text most relevant to an issue.
  *
- * OPT issues carry no line numbers, only identifiers. We locate the issue by
- * searching for its `node_id` (e.g. `at0001`) or `archetype_id`, returning the
- * first occurrence. Returns `null` when no anchor is found, in which case the
- * caller should fall back to a file-level diagnostic.
+ * Newer oehrpy versions report the 1-based `line` and `column` of the element's
+ * start tag; the range then covers that tag's opening (`<children`). For older
+ * versions, or an out-of-range position, we search for the issue's `node_id`
+ * (e.g. `at0001`) or `archetype_id` and return the first occurrence. Returns
+ * `null` when no anchor is found, in which case the caller should fall back to
+ * a file-level diagnostic.
  */
 export function locateOptIssue(
   text: string,
   issue: OptIssue,
 ): { start: number; end: number } | null {
+  if (typeof issue.line === "number" && issue.line > 0) {
+    const offset = lineStartOffset(text, issue.line);
+    if (offset !== null) {
+      const start = offset + Math.max((issue.column ?? 1) - 1, 0);
+      const tag = /^<[^\s>/]+/.exec(text.slice(start));
+      if (tag) {
+        return { start, end: start + tag[0].length };
+      }
+    }
+  }
+
   const anchors = [issue.node_id, issue.archetype_id].filter(
     (a): a is string => typeof a === "string" && a.length > 0,
   );

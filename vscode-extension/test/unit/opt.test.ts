@@ -107,6 +107,24 @@ const both = locateOptIssue(
 );
 assertEqual(doc.slice(both!.start, both!.end), "at0001", "node_id preferred over archetype_id");
 
+// A reported line and column win over identifier search and cover the start tag.
+const byPosition = locateOptIssue(
+  doc,
+  issue({ node_id: "at0001", line: 3, column: 3 } as Partial<OptIssue>),
+);
+assertEqual(
+  doc.slice(byPosition!.start, byPosition!.end),
+  "<node_id",
+  "line and column locate the start tag",
+);
+
+// A position beyond the end of the text falls back to the identifier.
+const badPosition = locateOptIssue(
+  doc,
+  issue({ node_id: "at0001", line: 99, column: 1 } as Partial<OptIssue>),
+);
+assertEqual(doc.slice(badPosition!.start, badPosition!.end), "at0001", "bad line falls back");
+
 const noAnchor = locateOptIssue(doc, issue({ code: "INVALID_RM_TYPE" }));
 assert(noAnchor === null, "issue with no anchor returns null (file-level fallback)");
 
