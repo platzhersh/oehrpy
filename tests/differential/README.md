@@ -119,7 +119,7 @@ including a `CLUSTER` where a `DV_TEXT` belongs. That is why the BMM-based
 checks (`UNKNOWN_RM_ATTRIBUTE`, `INVALID_ATTRIBUTE_CHILD_TYPE`,
 `ATTRIBUTE_KIND_MISMATCH`) are warnings. Run on the corpus they report 10
 issues in 2 templates, all `UNKNOWN_RM_ATTRIBUTE`: nine `ISM_TRANSITION.name`
-(Ocean-style templates; the RM class has no `name`) and one `ELEMENT.null_flavor`
+(the RM class has no `name`) and one `ELEMENT.null_flavor`
 (a typo for `null_flavour`). No type or kind mismatches. With
 `INVALID_ATTRIBUTE_CHILD_TYPE` first set to error, `wrong_child_type` was a
 false positive against EHRBase; that decided the severity.
