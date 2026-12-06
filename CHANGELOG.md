@@ -1,6 +1,15 @@
 # CHANGELOG
 
 
+## v0.20.0 (2026-12-06)
+
+### Features
+
+- **validation**: Add line and column to OPT validation issues (#130)
+  ([#130](https://github.com/platzhersh/oehrpy/pull/130),
+  [`36e95b3`](https://github.com/platzhersh/oehrpy/commit/36e95b3c62da13c00f5c306232ffcf7639888406))
+
+
 ## v0.19.0 (2026-12-06)
 
 ### Bug Fixes
