@@ -404,6 +404,10 @@ All validation issues use namespaced codes for programmatic handling:
 | `UNKNOWN_RM_ATTRIBUTE` | B | Warning | Constrained attribute is not a property of the RM type (own or inherited), checked against the RM 1.1.0 BMM |
 | `INVALID_ATTRIBUTE_CHILD_TYPE` | B | Warning | Child `rm_type_name` is not the attribute's RM type or a subtype |
 | `ATTRIBUTE_KIND_MISMATCH` | B | Warning | `C_MULTIPLE_ATTRIBUTE` on a single-valued RM property, or `C_SINGLE_ATTRIBUTE` on a container |
+| `INVALID_RANGE` | B | Warning | Interval whose lower bound is above the upper bound, or empty because equal bounds are excluded |
+| `DUPLICATE_ORDINAL` | B | Warning | `C_DV_ORDINAL` uses one symbol code for several entries |
+| `DUPLICATE_QUANTITY_UNIT` | B | Warning | `C_DV_QUANTITY` lists the same unit twice |
+| `INVALID_STRING_PATTERN` | B | Warning | `C_STRING` pattern is not a valid regular expression |
 | `DRAFT_LIFECYCLE` | C | Warning | Template not in `published` state |
 | `UNSTABLE_ARCHETYPE_VERSION` | C | Warning | Archetype reference uses `v0` |
 | `PROHIBITED_NODE_IN_TREE` | C | Warning | Node with `max=0` is included in the tree |

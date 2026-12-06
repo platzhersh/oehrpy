@@ -160,6 +160,15 @@ _CASES: list[tuple[str, str, Literal["accept", "reject"], Callable[[str], str] |
             '<attributes xsi:type="C_MULTIPLE_ATTRIBUTE">\n          <rm_attribute_name>value',
         ),
     ),
+    (
+        "inverted_range",
+        "DV_QUANTITY magnitude range 300..200 (value constraint, not in the schedule)",
+        "reject",
+        _replace_first(
+            "<lower>0</lower>\n                                    <upper>200</upper>",
+            "<lower>300</lower>\n                                    <upper>200</upper>",
+        ),
+    ),
     ("not_well_formed", "Mismatched closing tag", "reject", _not_well_formed),
     ("wrong_namespace", "Root element not in the OPT 1.4 namespace", "reject", _wrong_namespace),
 ]
