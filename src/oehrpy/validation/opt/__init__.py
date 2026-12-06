@@ -26,6 +26,7 @@ import defusedxml.ElementTree as DefusedET  # noqa: N817
 # Re-export issue codes for convenient access
 from . import issue_codes  # noqa: F401
 from .flat_impact import run_flat_impact_checks
+from .positions import Positions, locate_issues, parse_with_positions
 from .semantic_checks import run_semantic_checks
 from .structural_checks import run_structural_checks
 from .xml_checks import OPT_NAMESPACE, run_xml_checks
@@ -44,6 +45,8 @@ class OPTValidationIssue:
     node_id: str | None = None
     archetype_id: str | None = None
     suggestion: str | None = None
+    line: int | None = None
+    column: int | None = None
 
 
 @dataclass
@@ -155,7 +158,7 @@ class OPTValidator:
         xml_bytes = path.read_bytes()
 
         try:
-            root = DefusedET.fromstring(xml_bytes)
+            root, positions = parse_with_positions(xml_bytes)
         except DefusedET.ParseError as e:
             from .issue_codes import XML_INVALID
 
@@ -173,7 +176,7 @@ class OPTValidator:
                 ],
             )
 
-        return self._validate_root(root, xml_bytes=xml_bytes)
+        return self._validate_root(root, xml_bytes=xml_bytes, positions=positions)
 
     def validate_string(self, xml_content: str) -> OPTValidationResult:
         """Validate an OPT from an XML string.
@@ -187,7 +190,7 @@ class OPTValidator:
         xml_bytes = xml_content.encode("utf-8")
 
         try:
-            root = DefusedET.fromstring(xml_content)
+            root, positions = parse_with_positions(xml_content)
         except DefusedET.ParseError as e:
             from .issue_codes import XML_INVALID
 
@@ -205,12 +208,13 @@ class OPTValidator:
                 ],
             )
 
-        return self._validate_root(root, xml_bytes=xml_bytes)
+        return self._validate_root(root, xml_bytes=xml_bytes, positions=positions)
 
     def _validate_root(
         self,
         root: object,
         xml_bytes: bytes | None = None,
+        positions: Positions | None = None,
     ) -> OPTValidationResult:
         """Run all validation checks on a parsed XML root element."""
         from xml.etree.ElementTree import Element
@@ -243,6 +247,8 @@ class OPTValidator:
         raw_issues.extend(run_structural_checks(root, ns))
         raw_issues.extend(run_flat_impact_checks(root, ns, language))
 
+        locate_issues(raw_issues, root, positions or {})  # type: ignore[arg-type]
+
         # Convert to typed issues
         issues = [
             OPTValidationIssue(
@@ -254,6 +260,8 @@ class OPTValidator:
                 node_id=d.get("node_id"),
                 archetype_id=d.get("archetype_id"),
                 suggestion=d.get("suggestion"),
+                line=d.get("line"),  # type: ignore[arg-type]
+                column=d.get("column"),  # type: ignore[arg-type]
             )
             for d in raw_issues
         ]

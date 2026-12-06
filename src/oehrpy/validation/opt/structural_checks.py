@@ -175,13 +175,13 @@ def check_archetype_slots(root: Element, ns: dict[str, str]) -> list[IssueData]:
             has_includes = _find_child(el, "includes") is not None
             has_excludes = _find_child(el, "excludes") is not None
             if not has_includes and not has_excludes:
-                issues.append(
-                    _make_issue(
-                        UNCONSTRAINED_ARCHETYPE_SLOT,
-                        "ARCHETYPE_SLOT with no include/exclude expressions. "
-                        "This slot accepts any archetype.",
-                    )
+                issue = _make_issue(
+                    UNCONSTRAINED_ARCHETYPE_SLOT,
+                    "ARCHETYPE_SLOT with no include/exclude expressions. "
+                    "This slot accepts any archetype.",
                 )
+                issue["_element"] = el  # type: ignore[assignment]  # for source positions
+                issues.append(issue)
 
     return issues
 
@@ -402,15 +402,15 @@ def check_duplicate_constraint_names(root: Element, ns: dict[str, str]) -> list[
                     "name": f"the name '{value}'",
                     "archetype": f"archetype '{value}' without distinct names",
                 }.get(kind, f"node ID '{value}'")
-                issues.append(
-                    _make_issue(
-                        DUPLICATE_CONSTRAINT_NAME,
-                        f"{count} {rm_type} nodes under attribute '{attr_name}' share "
-                        f"{what}. They cannot be told apart in FLAT paths.",
-                        node_id=value if kind == "node_id" else None,
-                        suggestion="Give each sibling a distinct name constraint.",
-                    )
+                issue = _make_issue(
+                    DUPLICATE_CONSTRAINT_NAME,
+                    f"{count} {rm_type} nodes under attribute '{attr_name}' share "
+                    f"{what}. They cannot be told apart in FLAT paths.",
+                    node_id=value if kind == "node_id" else None,
+                    suggestion="Give each sibling a distinct name constraint.",
                 )
+                issue["_element"] = attribute  # type: ignore[assignment]  # for source positions
+                issues.append(issue)
 
     return issues
 
