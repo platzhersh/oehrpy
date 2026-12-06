@@ -1,0 +1,322 @@
+{
+  "source": "https://github.com/ehrbase/openEHR_SDK",
+  "license": "Apache-2.0",
+  "commit": "eedf9fed524f3b603dedf13703fe8edf851f238c",
+  "files": [
+    {
+      "path": "test-data/src/main/resources/operationaltemplate/24StundenDurchschnitt.opt",
+      "sha256": "db3312f6fc453dd3c2dca75ac134889e5f27a94fc37e69fa9674ccf694b32ee6",
+      "size": 75485
+    },
+    {
+      "path": "test-data/src/main/resources/operationaltemplate/AlternativeEvents.opt",
+      "sha256": "4ae757076fd5821518e3a4faf5461a68ae885255f88bf49beb8ebf4c3bff7587",
+      "size": 80076
+    },
+    {
+      "path": "test-data/src/main/resources/operationaltemplate/Befund_der_Blutgasanalyse.opt",
+      "sha256": "78c123325e85bf7a35574c7c58815d19bb9d4519888799a5602482c6894a733a",
+      "size": 172290
+    },
+    {
+      "path": "test-data/src/main/resources/operationaltemplate/D4L_questionnaire.opt",
+      "sha256": "29de7630df55ecbfdb924b010ec624ba08070fb396bc9a951af047dca8195878",
+      "size": 1285944
+    },
+    {
+      "path": "test-data/src/main/resources/operationaltemplate/Diagnose.opt",
+      "sha256": "92f76f0c63bbab43a3d966d6d0184cf3498709a78b6da46ecc96e2c39ae9be69",
+      "size": 125738
+    },
+    {
+      "path": "test-data/src/main/resources/operationaltemplate/EHRN Vital signs.v2.opt",
+      "sha256": "eef9c41328d436e541b79fc5725d4547658549d4d8f52957a94d3fa02b70e189",
+      "size": 333053
+    },
+    {
+      "path": "test-data/src/main/resources/operationaltemplate/EHRN-ABDM-OPConsultRecord.v2.0.opt",
+      "sha256": "de5c4292fa978bf4bf2c02ccdb3a04ae0eb299c14c476a4874dfde6411a3f2f3",
+      "size": 41789
+    },
+    {
+      "path": "test-data/src/main/resources/operationaltemplate/EREACT - COVID management.v0.opt",
+      "sha256": "6ab0a9b920a32a6d8e2a25555eb41997e5a66f14697a7a925ca900fa5184d69c",
+      "size": 348603
+    },
+    {
+      "path": "test-data/src/main/resources/operationaltemplate/EREACT - Deterioriation assessment.v0.opt",
+      "sha256": "3e36de8ea0d5db2514f97c0e9ce5a556af080b640d6391d77c4f64aa4ff323b0",
+      "size": 1195623
+    },
+    {
+      "path": "test-data/src/main/resources/operationaltemplate/EpisodeOfCare.opt",
+      "sha256": "4d46fca3e47d534632bf190f0e7fd76f67dde884b451395a9a366c225e507f71",
+      "size": 51717
+    },
+    {
+      "path": "test-data/src/main/resources/operationaltemplate/ErrorTest.opt",
+      "sha256": "b767bfbf5a2ef9c931436bda0d9894350db9b6f18a26d9368893837e11e4ffd6",
+      "size": 91253
+    },
+    {
+      "path": "test-data/src/main/resources/operationaltemplate/GECCO_Diagnose.opt",
+      "sha256": "31580d552009df54c9cd03c378bbd9b8061e0fd6d61f261c1d26538b206839cd",
+      "size": 214601
+    },
+    {
+      "path": "test-data/src/main/resources/operationaltemplate/GECCO_Serologischer Befund.opt",
+      "sha256": "134d2c2f7112ff238e2f0441cf208b1a39bd8db6e2f433ea24c99f1c69b75269",
+      "size": 133004
+    },
+    {
+      "path": "test-data/src/main/resources/operationaltemplate/IDCR - Adverse Reaction List.v1.opt",
+      "sha256": "46192430fb29794bba4ee220b689d7842fdae513f165576ae1d7664c6b97c1c7",
+      "size": 144810
+    },
+    {
+      "path": "test-data/src/main/resources/operationaltemplate/IDCR - Immunisation summary.v0.opt",
+      "sha256": "e431ae4cc4de57c164cb6110b5c6f2a2ebb66c038cfcd3cba9bc7f92d734a892",
+      "size": 75950
+    },
+    {
+      "path": "test-data/src/main/resources/operationaltemplate/IDCR - Laboratory Test Report.v0.opt",
+      "sha256": "ae17f433259d2b874034e55daa34ae35b0385a1c72e8cf8c6e048cc28de4f026",
+      "size": 305146
+    },
+    {
+      "path": "test-data/src/main/resources/operationaltemplate/IDCR - Problem List.v1.opt",
+      "sha256": "8ef309e73077ece9b2154805d243863968b37f1529462077883cb5ff6100cf7b",
+      "size": 69663
+    },
+    {
+      "path": "test-data/src/main/resources/operationaltemplate/Multi_list.opt",
+      "sha256": "bad9d2b4085bc5bf41a121c88944a1085f27b486241b3280aa62dd891534e3a1",
+      "size": 33973
+    },
+    {
+      "path": "test-data/src/main/resources/operationaltemplate/NCD.opt",
+      "sha256": "10ad853a35bca7ef9e9ca15265763fd1282cb6fecc8d2cecb3efe82028005840",
+      "size": 628736
+    },
+    {
+      "path": "test-data/src/main/resources/operationaltemplate/Patientenaufenthalt.opt",
+      "sha256": "89b04209dca104f0928fb637e7b5a2c1efb7fa6b20c66ca3589b0dcff1788467",
+      "size": 188567
+    },
+    {
+      "path": "test-data/src/main/resources/operationaltemplate/RIPPLE-Conformance Test.opt",
+      "sha256": "fb8fcee4082440e9ffc18b848f84cf81d402ebedad239b33c91a2a47e1732a4f",
+      "size": 695930
+    },
+    {
+      "path": "test-data/src/main/resources/operationaltemplate/ReSPECT-3.v0.opt",
+      "sha256": "39682afa5975fd9e98f93ee2281d84bb728e176afa930a200f5a4dd856576912",
+      "size": 379707
+    },
+    {
+      "path": "test-data/src/main/resources/operationaltemplate/SSIAD_PRIeSM.opt",
+      "sha256": "1e18f4cdbebbfe6a39aad745e8772eb72e484aa8a6b503c15e764e1e57bb3bec",
+      "size": 999473
+    },
+    {
+      "path": "test-data/src/main/resources/operationaltemplate/Schwangerschaftsstatus.opt",
+      "sha256": "805dada0e15892495ddf411702fdb05a2e18260900c5aaaa4acbadc0f6dc6019",
+      "size": 47676
+    },
+    {
+      "path": "test-data/src/main/resources/operationaltemplate/SmICS-Befund.opt",
+      "sha256": "d76fd72a56401efcd7350b6403389519afeefa9528313695517b63197b24e284",
+      "size": 572758
+    },
+    {
+      "path": "test-data/src/main/resources/operationaltemplate/Test_all_types.opt",
+      "sha256": "d31e7ee1618ea81a34c08f65a0a61e9a8591da0f3659471c2f17fba437e00fde",
+      "size": 219652
+    },
+    {
+      "path": "test-data/src/main/resources/operationaltemplate/Test_quantity_dv_interval_dv_date_time_open_constraint.v0.opt",
+      "sha256": "92ec21ea390347ac26f39955011ff0d25f3304869de547fbc866249c15970f6e",
+      "size": 25598
+    },
+    {
+      "path": "test-data/src/main/resources/operationaltemplate/Testing_Template_N.opt",
+      "sha256": "7237a96ab34818ab2ea06ee8fa1bf3c7c21ec90d9d77f428101b5b7915aa9c2d",
+      "size": 344164
+    },
+    {
+      "path": "test-data/src/main/resources/operationaltemplate/TwoEvents.opt",
+      "sha256": "04da43f452ac4abfa466cfc8c3e2667f7d474156ff7da83a1317f958574b4476",
+      "size": 67757
+    },
+    {
+      "path": "test-data/src/main/resources/operationaltemplate/Virologischer Befund.opt",
+      "sha256": "7e16efb8d5f8248193799c5a4d7bd62e0f507a76d0e46129334a776befc623d8",
+      "size": 324824
+    },
+    {
+      "path": "test-data/src/main/resources/operationaltemplate/Virologischer_Befund.opt",
+      "sha256": "f796bec92e175d56a43a00223f04719745a63eafce381640c4fe7f46bdf0a9ef",
+      "size": 325202
+    },
+    {
+      "path": "test-data/src/main/resources/operationaltemplate/additciton_alcohol.opt",
+      "sha256": "37106f29c02a796bc96fbe62fdedc678afbb94842a805565db83757bccc2ba80",
+      "size": 111735
+    },
+    {
+      "path": "test-data/src/main/resources/operationaltemplate/aql_demo.hip.de.v0.opt",
+      "sha256": "a232e37ccb9317cfa581fbb99a7ca644c6adca0ccc841bb8ecb65e27e68424a6",
+      "size": 80856
+    },
+    {
+      "path": "test-data/src/main/resources/operationaltemplate/aql_example.opt",
+      "sha256": "0538d8843a772d21138eaa22f9cb504b7d475267c57cd9374704944d4614c8d2",
+      "size": 219648
+    },
+    {
+      "path": "test-data/src/main/resources/operationaltemplate/conformance_ehrbase.de.v0.opt",
+      "sha256": "44cc63d71d98c63d878569044e32e0448ab0bda1addaa3ef136176561b25161e",
+      "size": 241741
+    },
+    {
+      "path": "test-data/src/main/resources/operationaltemplate/constrain_test.opt",
+      "sha256": "0dc1880cb607c02c9dd240fd471f9a97a17d574c06ebb3892502d7d280a19c4c",
+      "size": 453674
+    },
+    {
+      "path": "test-data/src/main/resources/operationaltemplate/corona_anamnese.opt",
+      "sha256": "e6e927e8f2a53238161f493a0bf9d81a9bed8a44a2ec48be59d5f8e7161048f1",
+      "size": 1196908
+    },
+    {
+      "path": "test-data/src/main/resources/operationaltemplate/duration_validation.opt",
+      "sha256": "15022b9d3800b1f8474d1454b33e9fbb09c111c9b80ac4662eed11028f037bbd",
+      "size": 67743
+    },
+    {
+      "path": "test-data/src/main/resources/operationaltemplate/ehrbase_blood_pressure_simple.de.v0.opt",
+      "sha256": "34133756d003b94d7b0768003c7aef9ba1527fa658cb477e1b4fa3fa568fd7a7",
+      "size": 137478
+    },
+    {
+      "path": "test-data/src/main/resources/operationaltemplate/ehrbase_multi_occurrence.de.opt",
+      "sha256": "436908c8bd7a8d8320d55aaffe5bbb9b4bdefd22230ee211ad17c7e2bac6b681",
+      "size": 74624
+    },
+    {
+      "path": "test-data/src/main/resources/operationaltemplate/example_initialassesment.v0.opt",
+      "sha256": "f003455b093568bb88aa4861c3c9e4ea0206fa0860a492c46c08f2c7dc0a43e1",
+      "size": 119380
+    },
+    {
+      "path": "test-data/src/main/resources/operationaltemplate/informe_amb_1_arquetip_OBS.opt",
+      "sha256": "8ec106a5bb678a6855ae2b6c6841779ad1a54a6b5a4eaabede7cf2d2dcdee0d4",
+      "size": 223383
+    },
+    {
+      "path": "test-data/src/main/resources/operationaltemplate/ips.v0.opt",
+      "sha256": "f3cd69308e896989842967307426faca64f650e04a7c697f1d3fff69f6ca9345",
+      "size": 1924309
+    },
+    {
+      "path": "test-data/src/main/resources/operationaltemplate/laborbefund.opt",
+      "sha256": "ca241378995421c19ad863f0a0321b7be5398436e071c525a249599749b9f6db",
+      "size": 306787
+    },
+    {
+      "path": "test-data/src/main/resources/operationaltemplate/language_test.opt",
+      "sha256": "b060bc627e6149b41eccc0cf90ab4b721d9df55efb909518289e841028665fbb",
+      "size": 240694
+    },
+    {
+      "path": "test-data/src/main/resources/operationaltemplate/minimal_action2.opt",
+      "sha256": "c379cc66a4bcafd9a8be0fae20073dc55d405a973fe4c457c09f59ff22b17db3",
+      "size": 15320
+    },
+    {
+      "path": "test-data/src/main/resources/operationaltemplate/minimal_action3.opt",
+      "sha256": "f44b2b1db59947c305c1ba14a30c9f0fd3e8d328cd925834b56152cd56e6ea63",
+      "size": 30019
+    },
+    {
+      "path": "test-data/src/main/resources/operationaltemplate/minimal_evaluation.opt",
+      "sha256": "729136ab6f75b0a3393ceb0425424b1a878bacffb2f1556fe4ae7d1c80ab4b5f",
+      "size": 9933
+    },
+    {
+      "path": "test-data/src/main/resources/operationaltemplate/minimal_instruction.opt",
+      "sha256": "fc9365bc5de890a817a5840803085b0d4f86b953437cea8e6f8dfede59ab45cf",
+      "size": 18785
+    },
+    {
+      "path": "test-data/src/main/resources/operationaltemplate/multimedia_test.en.v1.opt",
+      "sha256": "e4e17ee42664c682f192e6c8d1e972c100631c9353d7b40139858175ff556460",
+      "size": 36852
+    },
+    {
+      "path": "test-data/src/main/resources/operationaltemplate/my_spanish_template_v0.opt",
+      "sha256": "83d28127df65524bb608d3690372b7216ac9790d86cb338d13eccadd74c97a23",
+      "size": 18245
+    },
+    {
+      "path": "test-data/src/main/resources/operationaltemplate/nested.en.v1.opt",
+      "sha256": "bf1df4c48ed7dcd8ceae6b23c34598accb062783f3af2f176edb8e8f946464e3",
+      "size": 31040
+    },
+    {
+      "path": "test-data/src/main/resources/operationaltemplate/nullid.opt",
+      "sha256": "2127e5ec3c2dd6d6ed7c6fc0f79c74956e36639da36f0a410727bf9984efd882",
+      "size": 66114
+    },
+    {
+      "path": "test-data/src/main/resources/operationaltemplate/open_eREACT-Care.opt",
+      "sha256": "ab9ea6a78ee5ddbd0cf86b4839ad0a4fde6f96abe6df7f3cdb4f56ff088de57b",
+      "size": 1838678
+    },
+    {
+      "path": "test-data/src/main/resources/operationaltemplate/section_cardinality.opt",
+      "sha256": "0074064d6d4321762823659819207a1e664b98b06f3c3427dd208502a066aeb4",
+      "size": 21615
+    },
+    {
+      "path": "test-data/src/main/resources/operationaltemplate/single_event.opt",
+      "sha256": "4bbc644469031d3349820f615b92d4d4f316622aeda2a91c1ccd0b01679d4662",
+      "size": 47720
+    },
+    {
+      "path": "test-data/src/main/resources/operationaltemplate/skipped_invalid_node_ids.opt",
+      "sha256": "edb5e52388239999be80ac904a526e91f797cffd30916ba3cec36ada7f65d6f7",
+      "size": 48074
+    },
+    {
+      "path": "test-data/src/main/resources/operationaltemplate/stationärer_versorgungsfall.opt",
+      "sha256": "3785bda2d53cfb366b5f936541a40033def83828d036ee7c5d8e1fcbc11070d0",
+      "size": 84288
+    },
+    {
+      "path": "test-data/src/main/resources/operationaltemplate/test-ism.vitagroup.de.v1.opt",
+      "sha256": "24bc44a31e78b0a50c908f0e7f2805f69d6340714268dcc19f5a0fe4c1d4c69e",
+      "size": 213089
+    },
+    {
+      "path": "test-data/src/main/resources/operationaltemplate/unsupported_data_type_dv_scale.opt",
+      "sha256": "a16203845ad44300341c0158de3adcefc3aba64fce3b01b7a5c683120810e7bb",
+      "size": 18911
+    },
+    {
+      "path": "test-data/src/main/resources/operationaltemplate/unused-item-archetypeslot.opt",
+      "sha256": "667edd24f6e9ef6da1958aaa3c9c0dc3d938f2f78bd9cdae5c05ee7413646042",
+      "size": 111264
+    },
+    {
+      "path": "test-data/src/main/resources/operationaltemplate/used-item-archetypeslot.opt",
+      "sha256": "0918ca32d9c0bd53ef011125bc7e4041c72f066c91ef1997b5ca088f66694030",
+      "size": 115357
+    },
+    {
+      "path": "test-data/src/main/resources/operationaltemplate/wordwithandin_test.v0.opt",
+      "sha256": "1b1714419aea9b145f1b4263558ca5ef0f918f3cf96116329ae566f987b967f6",
+      "size": 25368
+    }
+  ]
+}
