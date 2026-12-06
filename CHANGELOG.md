@@ -1,6 +1,63 @@
 # CHANGELOG
 
 
+## v0.19.0 (2026-12-06)
+
+### Bug Fixes
+
+- **docker**: Make local ehrbase compose stacks start healthy (#122)
+  ([#122](https://github.com/platzhersh/oehrpy/pull/122),
+  [`12f2799`](https://github.com/platzhersh/oehrpy/commit/12f2799e7b32fc4c8566935f1cf31163fccbda69))
+
+- **validation**: Fix false positives found by the EHRBase differential run (#126)
+  ([#126](https://github.com/platzhersh/oehrpy/pull/126),
+  [`e435cbb`](https://github.com/platzhersh/oehrpy/commit/e435cbb54648559dbf54daa20cd28373c2fb5b4d))
+
+- **validation**: Locate term-name warnings, report concept once (#119)
+  ([#119](https://github.com/platzhersh/oehrpy/pull/119),
+  [`fceb1ac`](https://github.com/platzhersh/oehrpy/commit/fceb1acbe67953b3ad5e0a51327f0e57e505a63f))
+
+- **validation**: Stop flagging renamed clones as duplicate node ids (#123)
+  ([#123](https://github.com/platzhersh/oehrpy/pull/123),
+  [`698966d`](https://github.com/platzhersh/oehrpy/commit/698966d210bcd8bb334cc9430004b50232a1df28))
+
+### Features
+
+- **validation**: Check OPT attributes and child types against the RM (BMM) (#127)
+  ([#127](https://github.com/platzhersh/oehrpy/pull/127),
+  [`c8fdf4f`](https://github.com/platzhersh/oehrpy/commit/c8fdf4f6507b5862f26604a71f347f9bc6926c7e))
+
+- **validation**: Check value constraints (ranges, ordinals, units, patterns) (#128)
+  ([#128](https://github.com/platzhersh/oehrpy/pull/128),
+  [`344b4b2`](https://github.com/platzhersh/oehrpy/commit/344b4b23871c59f7c9803b49085235c742614616))
+
+- **validation**: Report ontology languages that miss translations (#129)
+  ([#129](https://github.com/platzhersh/oehrpy/pull/129),
+  [`9a52ea9`](https://github.com/platzhersh/oehrpy/commit/9a52ea9dd1fcfbc8a72e650737924377d3a43662))
+
+- **validation**: Validate OPTs against the official OPT 1.4 XSD (#124)
+  ([#124](https://github.com/platzhersh/oehrpy/pull/124),
+  [`a098354`](https://github.com/platzhersh/oehrpy/commit/a098354bae7ef0e3e69c5b1cff1930b83f9e36d6))
+
+- **website**: Add llms.txt for AI agent discoverability (#120)
+  ([#120](https://github.com/platzhersh/oehrpy/pull/120),
+  [`6ac22c7`](https://github.com/platzhersh/oehrpy/commit/6ac22c7dd18ac44f51c33c04c96f64dead0cee71))
+
+- **website**: Show line numbers in validator inputs and results (#121)
+  ([#121](https://github.com/platzhersh/oehrpy/pull/121),
+  [`c90efb9`](https://github.com/platzhersh/oehrpy/commit/c90efb9ea94fe82637fb55292b5c4943c97118d5))
+
+- **website**: Show validator results as a dev-tools style console (#118)
+  ([#118](https://github.com/platzhersh/oehrpy/pull/118),
+  [`78e02e1`](https://github.com/platzhersh/oehrpy/commit/78e02e1389bb19b2cd1676b8616f8177165043a1))
+
+### Testing
+
+- **validation**: Add EHRBase differential harness for the OPT validator (#125)
+  ([#125](https://github.com/platzhersh/oehrpy/pull/125),
+  [`f38786f`](https://github.com/platzhersh/oehrpy/commit/f38786f78549f22295e02e1127aaa9da0944525e))
+
+
 ## v0.18.3 (2026-12-04)
 
 ### Bug Fixes
