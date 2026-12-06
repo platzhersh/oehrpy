@@ -451,6 +451,13 @@ async function initPyodide() {
     // the micropip bundled with Pyodide 0.27 (0.8.0) never awaits the wheel
     // download when deps=False and fails with "attempted to install wheel
     // before downloading it". httpx is only needed by the EHRBase client.
+    //
+    // lxml powers oehrpy's OPT 1.4 XSD schema check. Pyodide ships its own
+    // WebAssembly build, loaded alongside pydantic. It is optional: if it
+    // fails to load, the OPT validator skips the schema check and says so.
+    var lxmlLoad = pyodideInstance.loadPackage('lxml').catch(function(err) {
+      console.warn('lxml failed to load; the XSD schema check will be skipped:', err);
+    });
     await pyodideInstance.loadPackage('pydantic');
     if (pyodideTimedOut) return;
 
@@ -461,6 +468,8 @@ async function initPyodide() {
     ]);
     if (pyodideTimedOut) return;
     await pyodideInstance.loadPackage(wheelUrls);
+    if (pyodideTimedOut) return;
+    await lxmlLoad;
     if (pyodideTimedOut) return;
 
     setLoadingStep('Importing validation module...');
@@ -2110,19 +2119,30 @@ function loadOPTExample() {
     '  <concept>Example Vital Signs</concept>\n' +
     '  <definition>\n' +
     '    <rm_type_name>COMPOSITION</rm_type_name>\n' +
-    '    <occurrences><lower>1</lower><upper>1</upper></occurrences>\n' +
+    '    <occurrences>\n' +
+    '      <lower_unbounded>false</lower_unbounded><upper_unbounded>false</upper_unbounded>\n' +
+    '      <lower>1</lower><upper>1</upper>\n' +
+    '    </occurrences>\n' +
     '    <node_id>at0000</node_id>\n' +
     '    <attributes xsi:type="C_SINGLE_ATTRIBUTE" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">\n' +
     '      <rm_attribute_name>content</rm_attribute_name>\n' +
+    '      <existence>\n' +
+    '        <lower_unbounded>false</lower_unbounded><upper_unbounded>false</upper_unbounded>\n' +
+    '        <lower>0</lower><upper>1</upper>\n' +
+    '      </existence>\n' +
     '      <children xsi:type="C_ARCHETYPE_ROOT">\n' +
     '        <rm_type_name>OBSERVATION</rm_type_name>\n' +
-    '        <occurrences><lower>0</lower><upper>1</upper></occurrences>\n' +
+    '        <occurrences>\n' +
+    '          <lower_unbounded>false</lower_unbounded><upper_unbounded>false</upper_unbounded>\n' +
+    '          <lower>0</lower><upper>1</upper>\n' +
+    '        </occurrences>\n' +
     '        <node_id>at0001</node_id>\n' +
     '        <archetype_id><value>openEHR-EHR-OBSERVATION.blood_pressure.v2</value></archetype_id>\n' +
     '      </children>\n' +
     '    </attributes>\n' +
+    '    <archetype_id><value>openEHR-EHR-COMPOSITION.encounter.v1</value></archetype_id>\n' +
     '  </definition>\n' +
-    '  <ontology>\n' +
+    '  <ontology archetype_id="openEHR-EHR-COMPOSITION.encounter.v1">\n' +
     '    <term_definitions language="en">\n' +
     '      <items code="at0000">\n' +
     '        <items id="text">Example Vital Signs</items>\n' +
