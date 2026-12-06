@@ -123,3 +123,11 @@ issues in 2 templates, all `UNKNOWN_RM_ATTRIBUTE`: nine `ISM_TRANSITION.name`
 (a typo for `null_flavour`). No type or kind mismatches. With
 `INVALID_ATTRIBUTE_CHILD_TYPE` first set to error, `wrong_child_type` was a
 false positive against EHRBase; that decided the severity.
+
+**Value-constraint checks.** The synthetic `inverted_range` case (a
+`DV_QUANTITY` magnitude of 300..200) is accepted by EHRBase 2.26.0, so
+`INVALID_RANGE` and the other value checks are warnings. On the corpus they
+report nothing: no inverted ranges, repeated units, bad patterns or repeated
+ordinal symbols. Repeated ordinal *values* are not reported; eREACT templates
+repeat them on purpose. Not checked: `ac`-codes and `constraint_bindings` (no
+corpus template uses them) and unit/property consistency (needs a UCUM table).

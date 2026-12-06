@@ -24,6 +24,7 @@ from .issue_codes import (
     UNRESOLVED_INTERNAL_REF,
 )
 from .term_definitions import build_term_scopes, collect_term_definitions
+from .value_checks import check_value_constraints
 
 IssueData = dict[str, str | None]
 
@@ -628,4 +629,5 @@ def run_semantic_checks(
     issues.extend(check_code_list_terms(root, ns, language))
     issues.extend(check_internal_refs(root, ns))
     issues.extend(check_rm_model(root, ns))
+    issues.extend(check_value_constraints(root))
     return issues
