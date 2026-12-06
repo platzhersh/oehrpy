@@ -23,6 +23,7 @@ from .issue_codes import (
     UNKNOWN_TERMINOLOGY_ID,
     UNRESOLVED_INTERNAL_REF,
 )
+from .language_checks import check_translations
 from .term_definitions import build_term_scopes, collect_term_definitions
 from .value_checks import check_value_constraints
 
@@ -630,4 +631,5 @@ def run_semantic_checks(
     issues.extend(check_internal_refs(root, ns))
     issues.extend(check_rm_model(root, ns))
     issues.extend(check_value_constraints(root))
+    issues.extend(check_translations(root, language))
     return issues

@@ -408,6 +408,7 @@ All validation issues use namespaced codes for programmatic handling:
 | `DUPLICATE_ORDINAL` | B | Warning | `C_DV_ORDINAL` uses one symbol code for several entries |
 | `DUPLICATE_QUANTITY_UNIT` | B | Warning | `C_DV_QUANTITY` lists the same unit twice |
 | `INVALID_STRING_PATTERN` | B | Warning | `C_STRING` pattern is not a valid regular expression |
+| `MISSING_TRANSLATION` | B | Warning | A language other than the template's has no term definition for an at-code the primary language defines |
 | `DRAFT_LIFECYCLE` | C | Warning | Template not in `published` state |
 | `UNSTABLE_ARCHETYPE_VERSION` | C | Warning | Archetype reference uses `v0` |
 | `PROHIBITED_NODE_IN_TREE` | C | Warning | Node with `max=0` is included in the tree |
