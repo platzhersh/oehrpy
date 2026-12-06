@@ -176,8 +176,25 @@ class TestClonedNodes:
         assert issues[0]["severity"] == "error"
         assert issues[0]["archetype_id"] == "openEHR-EHR-OBSERVATION.test.v1"
 
-    def test_one_named_one_unnamed_is_an_error(self) -> None:
-        root = _definition(_element("at0004", "Resp 1"), _element("at0004"))
+    def test_renamed_clone_next_to_unnamed_original_is_clean(self) -> None:
+        """The original keeps its term text ("Respiration"), the clone is renamed."""
+        root = _definition(_element("at0004"), _element("at0004", "Respiration #2"))
+        assert check_duplicate_node_ids(root, NS) == []
+
+    def test_clone_named_like_the_original_term_is_an_error(self) -> None:
+        root = _definition(_element("at0004"), _element("at0004", "respiration"))
+        assert len(check_duplicate_node_ids(root, NS)) == 1
+
+    def test_coded_clone_resolving_to_the_original_term_is_an_error(self) -> None:
+        TERMS["at1003"] = "Respiration"
+        try:
+            root = _definition(_element("at0004"), _coded_element("at0004", "at1003"))
+            assert len(check_duplicate_node_ids(root, NS)) == 1
+        finally:
+            del TERMS["at1003"]
+
+    def test_unnamed_clone_without_term_text_is_an_error(self) -> None:
+        root = _definition(_element("at0099"), _element("at0099", "Other"))
         assert len(check_duplicate_node_ids(root, NS)) == 1
 
     def test_clones_with_same_name_are_an_error(self) -> None:
