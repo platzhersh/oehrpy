@@ -9,26 +9,27 @@ import "../styles/pages/converter.css";
 ---
 <Layout
   title={'openEHR Canonical JSON to FLAT Converter | oehrpy'}
-  description={'Convert openEHR compositions from Canonical JSON to EHRBase or Better FLAT format, or view FLAT as a tree, right in your browser. No upload, no install.'}
+  description={'Convert openEHR compositions from Canonical JSON to EHRBase or Better FLAT format, convert FLAT back to Canonical JSON (best-effort, or exact with a Web Template), or view FLAT as a tree, right in your browser. No upload, no install.'}
   path="converter.html"
   twitterDescription={'Convert openEHR Canonical JSON compositions to FLAT format in your browser.'}
   image="og/converter.png"
   imageAlt={'oehrpy openEHR Canonical JSON to FLAT converter'}
   breadcrumbs={[{ name: 'openEHR Canonical JSON ⇄ FLAT Converter', path: "converter.html" }]}
-  jsonLd={[toolJsonLd({ name: 'openEHR Canonical JSON ⇄ FLAT Converter', path: "converter.html", description: 'Convert openEHR compositions from Canonical JSON to EHRBase or Better FLAT format, or view FLAT as a tree, right in your browser. No upload, no install.', features: ['Convert Canonical JSON compositions to FLAT format', 'Render FLAT compositions as a tree', 'EHRBase 2.x and Better FLAT dialects'] })]}
+  jsonLd={[toolJsonLd({ name: 'openEHR Canonical JSON ⇄ FLAT Converter', path: "converter.html", description: 'Convert openEHR compositions from Canonical JSON to EHRBase or Better FLAT format, convert FLAT back to Canonical JSON (best-effort, or exact with a Web Template), or view FLAT as a tree, right in your browser. No upload, no install.', features: ['Convert Canonical JSON compositions to FLAT format', 'Convert FLAT compositions back to Canonical JSON, exact with a Web Template or best-effort without', 'Render FLAT compositions as a tree', 'EHRBase 2.x and Better FLAT dialects'] })]}
 >
 <div class="app">
 
   <!-- Header -->
   <SiteHeader active="converter" showVersion={true} />
 
-  <ToolTitle title={'openEHR Canonical JSON ⇄ FLAT Converter'} summary={'Turn a Canonical JSON composition into EHRBase or Better FLAT, or unfold FLAT paths into a tree. Converts as you type, fully client-side.'} />
+  <ToolTitle title={'openEHR Canonical JSON ⇄ FLAT Converter'} summary={'Turn a Canonical JSON composition into EHRBase or Better FLAT, convert FLAT back to Canonical JSON, or unfold FLAT paths into a tree. Converts as you type, fully client-side.'} />
 
   <!-- Mode bar -->
   <div class="mode-bar">
     <span class="mode-label">Mode</span>
     <div class="mode-toggle">
       <button class="mode-btn active" id="mode-canonical" onclick="setMode('canonical')">Canonical &rarr; FLAT</button>
+      <button class="mode-btn" id="mode-tocanon" onclick="setMode('tocanon')">FLAT &rarr; Canonical</button>
       <button class="mode-btn" id="mode-flat" onclick="setMode('flat')">FLAT &rarr; Tree</button>
     </div>
   </div>
@@ -56,6 +57,20 @@ import "../styles/pages/converter.css";
       </div>
       <div class="panel-body">
         <textarea id="input-editor" spellcheck="false" placeholder="Paste canonical JSON here..."></textarea>
+      </div>
+    </div>
+
+    <!-- Web Template panel (FLAT -> Canonical only) -->
+    <div class="panel hidden" id="template-panel">
+      <div class="panel-header">
+        <span class="panel-title">Web Template</span>
+        <span class="panel-badge input-badge">OPTIONAL</span>
+        <div class="panel-actions">
+          <button class="panel-btn" onclick="clearTemplate()">Clear</button>
+        </div>
+      </div>
+      <div class="panel-body">
+        <textarea id="template-editor" spellcheck="false" placeholder="Paste the Web Template JSON here for an exact conversion. Leave empty for a best-effort guess..."></textarea>
       </div>
     </div>
 
@@ -104,11 +119,12 @@ import "../styles/pages/converter.css";
 <ToolAbout>
     <h2>Canonical JSON and FLAT: the same composition, two shapes</h2>
     <p>openEHR compositions are usually exchanged in one of two JSON formats. <strong>Canonical JSON</strong> is the standard serialization of the Reference Model: a deep tree where every object carries its <code>_type</code>. <strong>FLAT</strong> (the "simplified" format used by EHRBase and Better) is a single map of <code>path|attribute</code> keys to values, such as <code>vital_signs/blood_pressure/systolic|magnitude: 120</code>. It is much easier to build by hand or from a form.</p>
-    <p>This converter flattens a Canonical JSON composition into FLAT, so you can see how a stored composition maps onto the FLAT paths your application writes, and unfolds a FLAT composition into a tree so you can inspect its structure. It does not convert FLAT back to Canonical JSON.</p>
+    <p>This converter flattens a Canonical JSON composition into FLAT, so you can see how a stored composition maps onto the FLAT paths your application writes, and unfolds a FLAT composition into a tree so you can inspect its structure. It can also go the other way: <strong>FLAT → Canonical</strong> rebuilds a Canonical JSON composition from FLAT paths.</p>
+    <p>A FLAT key only holds node names, so the missing RM types and <code>archetype_node_id</code>s have to come from somewhere. Paste the template's <strong>Web Template</strong> JSON next to the FLAT input and the converter builds the composition from it (types, node ids and the canonical attribute layout come from each node's <code>aqlPath</code>). Without a Web Template it falls back to a <strong>best-effort</strong> guess from the key names and <code>|suffixes</code>, which is good for inspection but not valid to post to a CDR.</p>
 
     <h2>How to use it</h2>
     <ol>
-      <li>Pick a mode: <strong>Canonical → FLAT</strong> to flatten a composition, or <strong>FLAT → Tree</strong> to see a FLAT composition as a nested structure.</li>
+      <li>Pick a mode: <strong>Canonical → FLAT</strong> to flatten a composition, <strong>FLAT → Canonical</strong> to rebuild one (optionally with a Web Template), or <strong>FLAT → Tree</strong> to see a FLAT composition as a nested structure.</li>
       <li>Pick the platform dialect: <strong>EHRBase 2.x</strong> or <strong>Better</strong>.</li>
       <li>Paste your JSON, or click <em>Load Example</em>. The output updates as you type; copy it with one click.</li>
     </ol>
@@ -118,6 +134,8 @@ import "../styles/pages/converter.css";
     <p>Fetch it from your CDR, e.g. EHRBase <code>GET /rest/openehr/v1/ehr/&#123;ehr_id&#125;/composition/&#123;uid&#125;</code> with <code>Accept: application/json</code>.</p>
     <h3>Are the generated FLAT paths guaranteed to be valid?</h3>
     <p>FLAT paths depend on the template, so check the result with the <a href="/validator.html">FLAT validator</a> against the template's Web Template before posting it to a CDR.</p>
+    <h3>Why do I need a Web Template for FLAT → Canonical?</h3>
+    <p>FLAT paths carry no RM types or archetype node ids, so a lossless round trip is impossible without the template. Fetch it from your CDR, e.g. EHRBase <code>GET /rest/openehr/v1/definition/template/adl1.4/&#123;template_id&#125;</code> with <code>Accept: application/openehr.wt+json</code>.</p>
     <h3>Can I do this in Python?</h3>
     <p>Yes. oehrpy's serialization layer converts RM objects to and from Canonical JSON and FLAT. See the <a href="/docs/serialization.html">serialization guide</a>.</p>
     <h3>Is my data uploaded anywhere?</h3>
@@ -127,9 +145,10 @@ import "../styles/pages/converter.css";
 <script is:inline src="/code-editor.js"></script>
 <script is:inline>
 CodeEditor.attach(document.getElementById('input-editor'), 'json');
+CodeEditor.attach(document.getElementById('template-editor'), 'json');
 
 // ── State ──
-let currentMode = 'canonical';  // 'canonical' or 'flat'
+let currentMode = 'canonical';  // 'canonical', 'tocanon' or 'flat'
 let currentPlatform = 'ehrbase'; // 'ehrbase' or 'better'
 let debounceTimer = null;
 let lastOutput = '';
@@ -247,11 +266,59 @@ const EXAMPLE_FLAT = {
   "vital_signs/pulse/any_event/rate|unit": "/min"
 };
 
+// Minimal Web Template matching EXAMPLE_FLAT (shape follows EHRBase's Web Template output)
+const BP = 'openEHR-EHR-OBSERVATION.blood_pressure.v2';
+const PULSE = 'openEHR-EHR-OBSERVATION.pulse.v2';
+const EXAMPLE_WEB_TEMPLATE = {
+  templateId: 'Vital Signs',
+  semVer: '1.0.0',
+  defaultLanguage: 'en',
+  languages: ['en'],
+  tree: {
+    id: 'vital_signs', name: 'Vital Signs', localizedName: 'Vital Signs',
+    rmType: 'COMPOSITION', nodeId: 'openEHR-EHR-COMPOSITION.encounter.v1', aqlPath: '',
+    children: [
+      { id: 'language', rmType: 'CODE_PHRASE', aqlPath: '/language' },
+      { id: 'territory', rmType: 'CODE_PHRASE', aqlPath: '/territory' },
+      { id: 'composer', rmType: 'PARTY_PROXY', aqlPath: '/composer' },
+      { id: 'context', rmType: 'EVENT_CONTEXT', aqlPath: '/context', children: [
+        { id: 'start_time', rmType: 'DV_DATE_TIME', aqlPath: '/context/start_time' }
+      ]},
+      { id: 'blood_pressure', name: 'Blood pressure', localizedName: 'Blood pressure', rmType: 'OBSERVATION',
+        nodeId: BP, aqlPath: '/content[' + BP + ']', children: [
+        { id: 'any_event', localizedName: 'Any event', rmType: 'POINT_EVENT', nodeId: 'at0006',
+          aqlPath: '/content[' + BP + ']/data[at0001]/events[at0006]', children: [
+          { id: 'systolic', localizedName: 'Systolic', rmType: 'DV_QUANTITY', nodeId: 'at0004',
+            aqlPath: '/content[' + BP + ']/data[at0001]/events[at0006]/data[at0003]/items[at0004]/value',
+            inputs: [{ suffix: 'magnitude', type: 'DECIMAL' }, { suffix: 'unit', type: 'CODED_TEXT', list: [{ value: 'mm[Hg]', label: 'mm[Hg]' }] }] },
+          { id: 'diastolic', localizedName: 'Diastolic', rmType: 'DV_QUANTITY', nodeId: 'at0005',
+            aqlPath: '/content[' + BP + ']/data[at0001]/events[at0006]/data[at0003]/items[at0005]/value',
+            inputs: [{ suffix: 'magnitude', type: 'DECIMAL' }, { suffix: 'unit', type: 'CODED_TEXT', list: [{ value: 'mm[Hg]', label: 'mm[Hg]' }] }] }
+        ]}
+      ]},
+      { id: 'pulse', name: 'Pulse', localizedName: 'Pulse', rmType: 'OBSERVATION',
+        nodeId: PULSE, aqlPath: '/content[' + PULSE + ']', children: [
+        { id: 'any_event', localizedName: 'Any event', rmType: 'POINT_EVENT', nodeId: 'at0010',
+          aqlPath: '/content[' + PULSE + ']/data[at0002]/events[at0010]', children: [
+          { id: 'rate', localizedName: 'Rate', rmType: 'DV_QUANTITY', nodeId: 'at0004',
+            aqlPath: '/content[' + PULSE + ']/data[at0002]/events[at0010]/data[at0001]/items[at0004]/value',
+            inputs: [{ suffix: 'magnitude', type: 'DECIMAL' }, { suffix: 'unit', type: 'CODED_TEXT', list: [{ value: '/min', label: '/min' }] }] }
+        ]}
+      ]}
+    ]
+  }
+};
+
 // ── Mode / Platform switching ──
 function setMode(mode) {
   currentMode = mode;
   document.getElementById('mode-canonical').classList.toggle('active', mode === 'canonical');
   document.getElementById('mode-flat').classList.toggle('active', mode === 'flat');
+  document.getElementById('mode-tocanon').classList.toggle('active', mode === 'tocanon');
+  document.getElementById('template-panel').classList.toggle('hidden', mode !== 'tocanon');
+  document.getElementById('platform-hint').textContent = mode === 'tocanon'
+    ? 'Platform ignored: ctx/* keys and optional :0 indexes are both accepted'
+    : (currentPlatform === 'ehrbase' ? 'No :0 index on single-occurrence nodes' : ':0 index on all multi-valued nodes');
 
   const inputBadge = document.getElementById('input-format-badge');
   const outputBadge = document.getElementById('output-format-badge');
@@ -261,6 +328,10 @@ function setMode(mode) {
     inputBadge.textContent = 'CANONICAL JSON';
     outputBadge.textContent = 'FLAT';
     editor.placeholder = 'Paste canonical JSON here...';
+  } else if (mode === 'tocanon') {
+    inputBadge.textContent = 'FLAT JSON';
+    outputBadge.textContent = 'CANONICAL JSON';
+    editor.placeholder = 'Paste FLAT JSON here...';
   } else {
     inputBadge.textContent = 'FLAT JSON';
     outputBadge.textContent = 'TREE';
@@ -276,7 +347,9 @@ function setPlatform(platform) {
   document.getElementById('plat-better').classList.toggle('active', platform === 'better');
 
   const hint = document.getElementById('platform-hint');
-  if (platform === 'ehrbase') {
+  if (currentMode === 'tocanon') {
+    // hint text is mode-specific; leave as is
+  } else if (platform === 'ehrbase') {
     hint.textContent = 'No :0 index on single-occurrence nodes';
   } else {
     hint.textContent = ':0 index on all multi-valued nodes';
@@ -667,6 +740,491 @@ function flatToTree(flat) {
   return root;
 }
 
+// ── FLAT -> Canonical conversion ──
+// Two strategies share one entry point (flatToCanonical):
+//   * with a Web Template: nodes, RM types, archetype_node_ids and the canonical
+//     attribute layout (derived from each node's aqlPath) come from the template;
+//   * without one: a best-effort structural guess from the key names and the
+//     |attribute suffixes (|magnitude + |unit -> DV_QUANTITY, ...).
+const FLAT_RESERVED = new Set(['__proto__', 'prototype', 'constructor']);
+const MULTI_ATTRS = new Set(['content', 'items', 'events', 'activities', 'links', 'other_participations', 'parts']);
+const SETTING_CODES = {
+  'home': '225', 'emergency care': '227', 'primary medical care': '228', 'primary nursing care': '229',
+  'primary allied health care': '230', 'midwifery care': '231', 'secondary medical care': '232',
+  'secondary nursing care': '233', 'secondary allied health care': '234', 'complementary health care': '235',
+  'dental primary care': '236', 'dental secondary care': '237', 'other care': '238'
+};
+
+function dvText(v) { return { _type: 'DV_TEXT', value: v }; }
+function codePhrase(term, code) {
+  return { _type: 'CODE_PHRASE', terminology_id: { _type: 'TERMINOLOGY_ID', value: term }, code_string: code };
+}
+function dvCoded(value, term, code) { return { _type: 'DV_CODED_TEXT', value: value, defining_code: codePhrase(term, code) }; }
+function humanize(id) { const s = id.replace(/_/g, ' '); return s.charAt(0).toUpperCase() + s.slice(1); }
+function num(v) { return (typeof v === 'string' && v.trim() !== '' && !isNaN(v)) ? Number(v) : v; }
+function pick(a, key) { return key in a ? a[key] : undefined; }
+
+// Split FLAT keys into { segs: [{id, idx}], attr, value }. ctx/* keys are collected separately.
+function parseFlatEntries(flat) {
+  const entries = [];
+  const ctx = {};
+  let skipped = 0;
+  for (const [key, value] of Object.entries(flat)) {
+    if (value !== null && typeof value === 'object') { skipped++; continue; }
+    if (key.indexOf('ctx/') === 0) { ctx[key.slice(4)] = value; continue; }
+    const pipe = key.indexOf('|');
+    const pathPart = pipe === -1 ? key : key.slice(0, pipe);
+    const attr = pipe === -1 ? '' : key.slice(pipe + 1);
+    const segs = pathPart.split('/').map(function (s) {
+      const m = s.match(/^(.+):(\d+)$/);
+      return m ? { id: m[1], idx: parseInt(m[2], 10) } : { id: s, idx: null };
+    });
+    if (segs.some(function (s) { return FLAT_RESERVED.has(s.id); }) || FLAT_RESERVED.has(attr)) continue;
+    entries.push({ key: key, segs: segs, attr: attr, value: value, used: false });
+  }
+  return { entries: entries, ctx: ctx, skipped: skipped };
+}
+
+// Group entries by the segment at `level` -> Map(id -> Map(index -> entries)), insertion-ordered.
+function childGroups(entries, level) {
+  const groups = new Map();
+  entries.forEach(function (e) {
+    if (e.segs.length <= level) return;
+    const s = e.segs[level];
+    if (!groups.has(s.id)) groups.set(s.id, new Map());
+    const byIdx = groups.get(s.id);
+    const i = s.idx === null ? 0 : s.idx;
+    if (!byIdx.has(i)) byIdx.set(i, []);
+    byIdx.get(i).push(e);
+  });
+  return groups;
+}
+
+// |attribute -> value map of the entries that end exactly at `level` segments.
+function attrsOf(entries, level, markUsed) {
+  const a = {};
+  entries.forEach(function (e) {
+    if (e.segs.length === level) { a[e.attr] = e.value; if (markUsed) e.used = true; }
+  });
+  return a;
+}
+
+function partyFromAttrs(a) {
+  if (!('name' in a) && !('id' in a)) return null;
+  const p = { _type: 'PARTY_IDENTIFIED' };
+  if ('name' in a) p.name = a.name;
+  if ('id' in a) {
+    p.external_ref = {
+      _type: 'PARTY_REF', namespace: a.id_namespace || 'default', type: 'PERSON',
+      id: { _type: 'GENERIC_ID', value: a.id, scheme: a.id_scheme || 'default' }
+    };
+  }
+  return p;
+}
+
+// Heuristic: pick the RM data type from the |attributes present.
+function guessValue(a) {
+  const has = function (k) { return k in a; };
+  if (has('magnitude') && has('unit')) {
+    const q = { _type: 'DV_QUANTITY', magnitude: num(a.magnitude), units: a.unit };
+    if (has('precision')) q.precision = num(a.precision);
+    return q;
+  }
+  if (has('numerator') || has('denominator')) {
+    const p = { _type: 'DV_PROPORTION', numerator: num(a.numerator), denominator: num(a.denominator) };
+    if (has('type')) p.type = num(a.type);
+    return p;
+  }
+  if (has('ordinal')) {
+    return {
+      _type: 'DV_ORDINAL', value: num(a.ordinal),
+      symbol: dvCoded(a.value !== undefined ? a.value : a.code, a.terminology || 'local', a.code)
+    };
+  }
+  if (has('code')) return dvCoded(has('value') ? a.value : a.code, a.terminology || 'local', a.code);
+  if (has('id')) {
+    const d = { _type: 'DV_IDENTIFIER', id: a.id };
+    ['type', 'issuer', 'assigner'].forEach(function (k) { if (has(k)) d[k] = a[k]; });
+    return d;
+  }
+  if (has('formalism')) return { _type: 'DV_PARSABLE', value: a.value, formalism: a.formalism };
+  if (has('magnitude')) {
+    const m = num(a.magnitude);
+    return Number.isInteger(m) ? { _type: 'DV_COUNT', magnitude: m } : { _type: 'DV_QUANTITY', magnitude: m };
+  }
+  if (has('value')) return dvText(a.value);
+  if (has('')) {
+    const v = a[''];
+    if (typeof v === 'boolean') return { _type: 'DV_BOOLEAN', value: v };
+    if (typeof v === 'number') return Number.isInteger(v) ? { _type: 'DV_COUNT', magnitude: v } : { _type: 'DV_QUANTITY', magnitude: v };
+    if (typeof v === 'string') {
+      if (/^\d{4}-\d{2}-\d{2}T/.test(v)) return { _type: 'DV_DATE_TIME', value: v };
+      if (/^\d{4}(-\d{2}(-\d{2})?)?$/.test(v)) return { _type: 'DV_DATE', value: v };
+      if (/^\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?$/.test(v)) return { _type: 'DV_TIME', value: v };
+      if (/^P(?=\d|T\d)/.test(v)) return { _type: 'DV_DURATION', value: v };
+      if (/^https?:\/\//.test(v)) return { _type: 'DV_URI', value: v };
+      return dvText(v);
+    }
+  }
+  return null;
+}
+
+function guessItems(groups, level) {
+  const items = [];
+  groups.forEach(function (byIdx, id) {
+    byIdx.forEach(function (es) { items.push(guessItem(id, es, level)); });
+  });
+  return items;
+}
+
+function guessItem(id, es, level) {
+  const a = attrsOf(es, level, true);
+  const sub = childGroups(es, level);
+  const name = dvText(humanize(id));
+  if (sub.size === 0) {
+    const el = { _type: 'ELEMENT', name: name };
+    const v = guessValue(a);
+    if (v) el.value = v;
+    return el;
+  }
+  return { _type: 'CLUSTER', name: name, items: guessItems(sub, level + 1) };
+}
+
+function guessEntry(id, es, level) {
+  es.forEach(function (e) { if (e.segs.length === level) e.used = true; });
+  const sub = childGroups(es, level);
+  const name = dvText(humanize(id));
+  const eventIds = [];
+  sub.forEach(function (_, cid) { if (/event/.test(cid)) eventIds.push(cid); });
+
+  if (eventIds.length === 0) {
+    return { _type: 'EVALUATION', name: name, data: { _type: 'ITEM_TREE', name: dvText('Tree'), items: guessItems(sub, level) } };
+  }
+
+  const entry = { _type: 'OBSERVATION', name: name };
+  const events = [];
+  const protocol = new Map();
+  const history = { _type: 'HISTORY', name: dvText('history'), events: events };
+  sub.forEach(function (byIdx, cid) {
+    if (eventIds.indexOf(cid) !== -1) {
+      byIdx.forEach(function (ees) {
+        ees.forEach(function (e) { if (e.segs.length === level + 1) e.used = true; });
+        const esub = childGroups(ees, level + 1);
+        const ev = { _type: /interval/.test(cid) ? 'INTERVAL_EVENT' : 'POINT_EVENT', name: dvText(humanize(cid)) };
+        if (esub.has('time')) {
+          const t = attrsOf(esub.get('time').values().next().value, level + 2, true);
+          if ('' in t) ev.time = { _type: 'DV_DATE_TIME', value: t[''] };
+          esub.delete('time');
+        }
+        ev.data = { _type: 'ITEM_TREE', name: dvText('Tree'), items: guessItems(esub, level + 2) };
+        events.push(ev);
+      });
+    } else if (cid === 'origin') {
+      const o = attrsOf(byIdx.values().next().value, level + 1, true);
+      if ('' in o) history.origin = { _type: 'DV_DATE_TIME', value: o[''] };
+    } else if (cid === 'language' || cid === 'encoding') {
+      const l = attrsOf(byIdx.values().next().value, level + 1, true);
+      if ('code' in l) entry[cid] = codePhrase(l.terminology || (cid === 'language' ? 'ISO_639-1' : 'IANA_character-sets'), l.code);
+    } else {
+      protocol.set(cid, byIdx);
+    }
+  });
+  entry.data = history;
+  if (protocol.size) entry.protocol = { _type: 'ITEM_TREE', name: dvText('Tree'), items: guessItems(protocol, level) };
+  return entry;
+}
+
+function guessContext(es) {
+  es.forEach(function (e) { if (e.segs.length === 2) e.used = true; });
+  const ctxObj = { _type: 'EVENT_CONTEXT' };
+  const rest = new Map();
+  childGroups(es, 2).forEach(function (byIdx, id) {
+    const a = attrsOf(byIdx.values().next().value, 3, true);
+    if ((id === 'start_time' || id === 'end_time') && '' in a) {
+      ctxObj[id] = { _type: 'DV_DATE_TIME', value: a[''] };
+    } else if (id === 'setting' && 'code' in a) {
+      ctxObj.setting = dvCoded(a.value !== undefined ? a.value : a.code, a.terminology || 'openehr', a.code);
+    } else {
+      rest.set(id, byIdx);
+    }
+  });
+  if (rest.size) ctxObj.other_context = { _type: 'ITEM_TREE', name: dvText('Tree'), items: guessItems(rest, 3) };
+  return ctxObj;
+}
+
+function buildGuess(parsed) {
+  const entries = parsed.entries;
+  const warnings = [];
+  if (!entries.length) return { result: {}, warnings: ['No FLAT paths found'] };
+
+  const rootId = entries[0].segs[0].id;
+  const rootEntries = entries.filter(function (e) { return e.segs[0].id === rootId; });
+  const comp = { _type: 'COMPOSITION', name: dvText(humanize(rootId)), category: dvCoded('event', 'openehr', '433') };
+  const content = [];
+
+  childGroups(rootEntries, 1).forEach(function (byIdx, id) {
+    const first = byIdx.values().next().value;
+    if (id === 'language' || id === 'territory') {
+      const a = attrsOf(first, 2, true);
+      if ('code' in a) comp[id] = codePhrase(a.terminology || (id === 'language' ? 'ISO_639-1' : 'ISO_3166-1'), a.code);
+    } else if (id === 'composer') {
+      const p = partyFromAttrs(attrsOf(first, 2, true));
+      if (p) comp.composer = p;
+    } else if (id === 'category') {
+      const a = attrsOf(first, 2, true);
+      if ('code' in a) comp.category = dvCoded(a.value !== undefined ? a.value : a.code, a.terminology || 'openehr', a.code);
+    } else if (id === 'context') {
+      comp.context = guessContext(first);
+    } else {
+      byIdx.forEach(function (es) { content.push(guessEntry(id, es, 2)); });
+    }
+  });
+  if (content.length) comp.content = content;
+  applyCtx(comp, parsed.ctx);
+  warnings.push('Best-effort: RM types are guessed from key names and |suffixes and archetype_node_ids are missing. Add a Web Template for an exact result.');
+  return { result: comp, warnings: warnings };
+}
+
+// ── Template-driven conversion ──
+function parseAqlSteps(p) {
+  const steps = [];
+  const re = /\/([A-Za-z_]+)(?:\[((?:'[^']*'|[^\]'])*)\])?/g;
+  let m;
+  while ((m = re.exec(p || ''))) {
+    let nodeId = null;
+    if (m[2]) {
+      const first = m[2].split(',')[0].trim();
+      if (/^(at\d|id\d|openEHR-)/.test(first)) nodeId = first;
+    }
+    steps.push({ attr: m[1], nodeId: nodeId });
+  }
+  return steps;
+}
+
+function relSteps(parentPath, childPath) {
+  const pp = parentPath || '';
+  const cp = childPath || '';
+  if (pp && cp.indexOf(pp) === 0) return parseAqlSteps(cp.slice(pp.length));
+  if (!pp) return parseAqlSteps(cp);
+  const all = parseAqlSteps(cp);
+  return all.length ? [all[all.length - 1]] : [];
+}
+
+function intermediateType(parentType, attr) {
+  if (attr === 'data') return parentType === 'OBSERVATION' ? 'HISTORY' : 'ITEM_TREE';
+  if (attr === 'activities') return 'ACTIVITY';
+  if (attr === 'ism_transition') return 'ISM_TRANSITION';
+  if (attr === 'instruction_details') return 'INSTRUCTION_DETAILS';
+  return 'ITEM_TREE';
+}
+
+const STRUCTURAL_TYPES = new Set(['COMPOSITION', 'SECTION', 'OBSERVATION', 'EVALUATION', 'INSTRUCTION', 'ACTION',
+  'ADMIN_ENTRY', 'GENERIC_ENTRY', 'ACTIVITY', 'CLUSTER', 'POINT_EVENT', 'INTERVAL_EVENT', 'EVENT', 'EVENT_CONTEXT',
+  'ITEM_TREE', 'ITEM_LIST', 'ITEM_SINGLE', 'ITEM_TABLE', 'HISTORY', 'ELEMENT', 'ISM_TRANSITION', 'INSTRUCTION_DETAILS']);
+
+function inputList(node, suffix) {
+  const inp = (node.inputs || []).filter(function (i) { return i.suffix === suffix; })[0];
+  return inp || null;
+}
+
+function valueFromTemplate(node, a, warnings) {
+  const t = node.rmType;
+  const has = function (k) { return k in a; };
+  const scalar = has('') ? a[''] : a.value;
+  switch (t) {
+    case 'DV_QUANTITY': {
+      const q = { _type: t, magnitude: num(a.magnitude) };
+      let unit = a.unit;
+      const ui = inputList(node, 'unit');
+      if (unit === undefined && ui && ui.list && ui.list.length === 1) unit = ui.list[0].value;
+      if (unit !== undefined) q.units = unit;
+      if (has('precision')) q.precision = num(a.precision);
+      return q;
+    }
+    case 'DV_COUNT': return { _type: t, magnitude: num(has('magnitude') ? a.magnitude : scalar) };
+    case 'DV_TEXT': return dvText(scalar);
+    case 'DV_CODED_TEXT': {
+      const ci = inputList(node, 'code');
+      const term = a.terminology || (ci && ci.terminology) || 'local';
+      let label = a.value;
+      if (label === undefined && ci && ci.list) {
+        const hit = ci.list.filter(function (l) { return l.value === a.code; })[0];
+        if (hit) label = hit.label;
+      }
+      return dvCoded(label !== undefined ? label : a.code, term, a.code);
+    }
+    case 'DV_ORDINAL': {
+      const ci = inputList(node, 'code');
+      const list = (ci && ci.list) || [];
+      let hit = list.filter(function (l) { return l.value === a.code; })[0];
+      if (!hit && has('ordinal')) hit = list.filter(function (l) { return String(l.ordinal) === String(a.ordinal); })[0];
+      const code = a.code !== undefined ? a.code : (hit ? hit.value : undefined);
+      const ord = has('ordinal') ? num(a.ordinal) : (hit ? hit.ordinal : undefined);
+      const label = a.value !== undefined ? a.value : (hit ? hit.label : code);
+      return { _type: t, value: ord, symbol: dvCoded(label, a.terminology || (ci && ci.terminology) || 'local', code) };
+    }
+    case 'DV_BOOLEAN': return { _type: t, value: typeof scalar === 'string' ? scalar === 'true' : scalar };
+    case 'DV_DATE_TIME': case 'DV_DATE': case 'DV_TIME': case 'DV_DURATION': case 'DV_URI': case 'DV_EHR_URI':
+      return { _type: t, value: scalar };
+    case 'DV_PROPORTION': {
+      const p = { _type: t, numerator: num(a.numerator), denominator: num(a.denominator) };
+      if (has('type')) p.type = num(a.type);
+      return p;
+    }
+    case 'DV_IDENTIFIER': {
+      const d = { _type: t, id: a.id };
+      ['type', 'issuer', 'assigner'].forEach(function (k) { if (has(k)) d[k] = a[k]; });
+      return d;
+    }
+    case 'DV_PARSABLE': return { _type: t, value: a.value, formalism: a.formalism };
+    case 'CODE_PHRASE': {
+      const dflt = node.id === 'language' ? 'ISO_639-1' : (node.id === 'territory' ? 'ISO_3166-1' : 'local');
+      return codePhrase(a.terminology || dflt, has('code') ? a.code : scalar);
+    }
+    case 'PARTY_PROXY': case 'PARTY_IDENTIFIED': return partyFromAttrs(a);
+    default:
+      warnings.push("Unsupported RM type '" + t + "' at '" + node.id + "' was skipped");
+      return null;
+  }
+}
+
+function buildFromTemplate(wt, parsed) {
+  const warnings = [];
+  const tree = wt.tree;
+  const interm = new WeakMap();
+
+  function ensureIntermediate(container, step) {
+    let m = interm.get(container);
+    if (!m) { m = new Map(); interm.set(container, m); }
+    const key = step.attr + '[' + (step.nodeId || '') + ']';
+    if (m.has(key)) return m.get(key);
+    const type = intermediateType(container._type, step.attr);
+    const o = { _type: type, name: dvText(type === 'HISTORY' ? 'history' : 'Tree') };
+    if (step.nodeId) o.archetype_node_id = step.nodeId; // after name: canonical key order
+    if (MULTI_ATTRS.has(step.attr)) {
+      if (!container[step.attr]) container[step.attr] = [];
+      container[step.attr].push(o);
+    } else {
+      container[step.attr] = o;
+    }
+    m.set(key, o);
+    return o;
+  }
+
+  function put(container, attr, obj) {
+    if (MULTI_ATTRS.has(attr)) {
+      if (!container[attr]) container[attr] = [];
+      container[attr].push(obj);
+    } else {
+      container[attr] = obj;
+    }
+  }
+
+  function attach(parentNode, parentObj, child, es, level) {
+    let steps = relSteps(parentNode.aqlPath, child.aqlPath);
+    if (!steps.length) steps = [{ attr: child.id, nodeId: null }];
+    const structural = STRUCTURAL_TYPES.has(child.rmType);
+
+    let obj;
+    let last = steps[steps.length - 1];
+    let wrapperStep = null;
+    if (structural) {
+      obj = { _type: child.rmType };
+      if (child.rmType !== 'EVENT_CONTEXT') obj.name = dvText(child.localizedName || child.name || humanize(child.id));
+      if (child.nodeId) obj.archetype_node_id = child.nodeId;
+      es.forEach(function (e) { if (e.segs.length === level) e.used = true; });
+      placeChildren(child, obj, es, level);
+    } else {
+      const a = attrsOf(es, level, false);
+      const v = valueFromTemplate(child, a, warnings);
+      if (v === null) return;
+      es.forEach(function (e) { if (e.segs.length === level) e.used = true; });
+      obj = v;
+      // ELEMENT wrapper: .../items[at0004]/value
+      if (last.attr === 'value' && steps.length >= 2 && steps[steps.length - 2].nodeId) {
+        wrapperStep = steps[steps.length - 2];
+        steps = steps.slice(0, -1);
+        last = wrapperStep;
+        obj = { _type: 'ELEMENT', name: dvText(child.localizedName || child.name || humanize(child.id)), archetype_node_id: wrapperStep.nodeId, value: v };
+      }
+    }
+
+    let container = parentObj;
+    for (let i = 0; i < steps.length - 1; i++) container = ensureIntermediate(container, steps[i]);
+    put(container, last.attr, obj);
+  }
+
+  function placeChildren(node, obj, es, level) {
+    const groups = childGroups(es, level);
+    (node.children || []).forEach(function (child) {
+      const byIdx = groups.get(child.id);
+      if (!byIdx) return;
+      Array.from(byIdx.keys()).sort(function (x, y) { return x - y; }).forEach(function (i) {
+        attach(node, obj, child, byIdx.get(i), level + 1);
+      });
+    });
+  }
+
+  const rootEntries = parsed.entries.filter(function (e) { return e.segs[0].id === tree.id; });
+  if (tree.rmType !== 'COMPOSITION') warnings.push("Web Template root is '" + tree.rmType + "', expected COMPOSITION");
+  if (!rootEntries.length && parsed.entries.length) {
+    warnings.push("No FLAT path starts with the template's tree id '" + tree.id + "'");
+  }
+
+  const comp = { _type: 'COMPOSITION', name: dvText(tree.localizedName || tree.name || humanize(tree.id)) };
+  if (tree.nodeId) comp.archetype_node_id = tree.nodeId;
+  comp.archetype_details = {
+    _type: 'ARCHETYPED',
+    archetype_id: { _type: 'ARCHETYPE_ID', value: tree.nodeId },
+    template_id: { _type: 'TEMPLATE_ID', value: wt.templateId },
+    rm_version: '1.0.4'
+  };
+  rootEntries.forEach(function (e) { if (e.segs.length === 1) e.used = true; });
+  placeChildren(tree, comp, rootEntries, 1);
+  if (!comp.category) comp.category = dvCoded('event', 'openehr', '433');
+  applyCtx(comp, parsed.ctx);
+
+  const unused = parsed.entries.filter(function (e) { return !e.used; });
+  if (unused.length) {
+    const shown = unused.slice(0, 3).map(function (e) { return e.key; }).join(', ');
+    warnings.push(unused.length + ' FLAT path' + (unused.length !== 1 ? 's' : '') + ' did not match the Web Template: ' + shown + (unused.length > 3 ? ', ...' : ''));
+  }
+  if (!comp.context || !comp.context.start_time) warnings.push('No context/start_time (or ctx/time) given; the composition is incomplete');
+  return { result: comp, warnings: warnings };
+}
+
+// ctx/* (EHRBase/Better composition context shortcuts) fill gaps the tree keys left open.
+function applyCtx(comp, ctx) {
+  if (ctx.language && !comp.language) comp.language = codePhrase('ISO_639-1', ctx.language);
+  if (ctx.territory && !comp.territory) comp.territory = codePhrase('ISO_3166-1', ctx.territory);
+  if (ctx.composer_name && !comp.composer) comp.composer = { _type: 'PARTY_IDENTIFIED', name: ctx.composer_name };
+  if (ctx.time || ctx.end_time || ctx.setting) {
+    const c = comp.context || (comp.context = { _type: 'EVENT_CONTEXT' });
+    if (ctx.time && !c.start_time) c.start_time = { _type: 'DV_DATE_TIME', value: ctx.time };
+    if (ctx.end_time && !c.end_time) c.end_time = { _type: 'DV_DATE_TIME', value: ctx.end_time };
+    if (ctx.setting && !c.setting) {
+      const s = String(ctx.setting);
+      const code = /^\d+$/.test(s) ? s : SETTING_CODES[s.toLowerCase()];
+      if (code) c.setting = dvCoded(s, 'openehr', code);
+    }
+  }
+}
+
+function resolveWebTemplate(obj) {
+  const wt = (obj && obj.webTemplate) ? obj.webTemplate : obj;
+  if (!wt || typeof wt !== 'object' || !wt.tree || typeof wt.tree !== 'object') {
+    throw new Error('not a Web Template (missing "tree")');
+  }
+  return wt;
+}
+
+function flatToCanonical(flat, wt) {
+  const parsed = parseFlatEntries(flat);
+  const out = wt ? buildFromTemplate(wt, parsed) : buildGuess(parsed);
+  if (parsed.skipped) out.warnings.unshift(parsed.skipped + ' key' + (parsed.skipped !== 1 ? 's' : '') + ' with nested values ignored');
+  return out;
+}
+
 // ── JSON Syntax Highlighting ──
 function highlightJSON(json) {
   const str = typeof json === 'string' ? json : JSON.stringify(json, null, 2);
@@ -766,6 +1324,38 @@ function convert() {
 
     const keyCount = Object.keys(result).length;
     stats.textContent = keyCount + ' FLAT path' + (keyCount !== 1 ? 's' : '') + ' generated';
+  } else if (currentMode === 'tocanon') {
+    // FLAT -> Canonical (exact with a Web Template, best-effort without)
+    let wt = null;
+    const tmplText = document.getElementById('template-editor').value.trim();
+    if (tmplText) {
+      try {
+        wt = resolveWebTemplate(JSON.parse(tmplText));
+      } catch (e) {
+        errorBar.classList.add('has-error');
+        errorMessage.className = 'error-message';
+        errorMessage.textContent = 'Web Template: ' + e.message;
+        stats.textContent = '';
+        outputDisplay.innerHTML = '<div class="output-placeholder" style="color: var(--red);">Fix the Web Template to see output</div>';
+        lastOutput = '';
+        return;
+      }
+    }
+    document.getElementById('output-format-badge').textContent = wt ? 'CANONICAL JSON' : 'CANONICAL JSON (BEST-EFFORT)';
+    try {
+      const out = flatToCanonical(parsed, wt);
+      result = out.result;
+      warnings = out.warnings;
+    } catch (e) {
+      errorMessage.className = 'error-message';
+      errorMessage.textContent = 'Conversion error: ' + e.message;
+      stats.textContent = '';
+      outputDisplay.innerHTML = '<div class="output-placeholder" style="color: var(--red);">Conversion failed</div>';
+      lastOutput = '';
+      return;
+    }
+    const n = Object.keys(parsed).length;
+    stats.textContent = n + ' FLAT path' + (n !== 1 ? 's' : '') + ' converted' + (wt ? ' via Web Template' : '');
   } else {
     // FLAT -> Tree
     // Check for nested values
@@ -810,6 +1400,11 @@ document.getElementById('input-editor').addEventListener('input', function() {
   debounceTimer = setTimeout(convert, 300);
 });
 
+document.getElementById('template-editor').addEventListener('input', function() {
+  clearTimeout(debounceTimer);
+  debounceTimer = setTimeout(convert, 300);
+});
+
 // ── Button handlers ──
 function loadExample() {
   const editor = document.getElementById('input-editor');
@@ -817,12 +1412,21 @@ function loadExample() {
     editor.value = JSON.stringify(EXAMPLE_CANONICAL, null, 2);
   } else {
     editor.value = JSON.stringify(EXAMPLE_FLAT, null, 2);
+    if (currentMode === 'tocanon') {
+      document.getElementById('template-editor').value = JSON.stringify(EXAMPLE_WEB_TEMPLATE, null, 2);
+    }
   }
+  convert();
+}
+
+function clearTemplate() {
+  document.getElementById('template-editor').value = '';
   convert();
 }
 
 function clearAll() {
   document.getElementById('input-editor').value = '';
+  document.getElementById('template-editor').value = '';
   lastOutput = '';
   convert();
 }
@@ -834,8 +1438,9 @@ function swapPanels() {
   const editor = document.getElementById('input-editor');
 
   // Swap mode (triggers convert(), which clears lastOutput — hence the save above)
+  // Canonical -> FLAT swaps to its true inverse, FLAT -> Canonical
   if (currentMode === 'canonical') {
-    setMode('flat');
+    setMode('tocanon');
   } else {
     setMode('canonical');
   }

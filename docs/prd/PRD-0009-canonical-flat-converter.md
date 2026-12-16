@@ -145,6 +145,8 @@ Both tools share the same audience (openEHR developers) and will share the same 
 
 **Output:** Nested JSON (hierarchical tree structure)
 
+> **Update:** a separate **FLAT → Canonical** mode now exists. With an optional Web Template it builds a canonical composition (RM types, `archetype_node_id`s and attribute layout from each node's `aqlPath`); without one it falls back to a best-effort heuristic that guesses RM types from `|suffix` combinations (e.g. `|magnitude` + `|unit` → `DV_QUANTITY`). The heuristic output has no `archetype_node_id`s and is not valid for a CDR. This resolves the "reconstruct `_type` fields" open question below. Round-trip fidelity remains out of scope.
+
 Note: This mode produces a *structural unflatten* — the output is a nested dictionary reconstructed from the FLAT paths. It does **not** reconstruct full canonical JSON with `_type` fields, since that requires RM schema knowledge beyond what the FLAT keys alone provide.
 
 ### 4.2 Platform-Specific Rules
