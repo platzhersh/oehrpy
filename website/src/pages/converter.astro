@@ -769,7 +769,11 @@ let unsafeInteger = false;
 function num(v) {
   if (typeof v === 'string' && v.trim() !== '' && !isNaN(v)) {
     const n = Number(v);
-    if (/^[+-]?\d+$/.test(v.trim()) && !Number.isSafeInteger(n)) unsafeInteger = true;
+    if (/^[+-]?\d+$/.test(v.trim()) && !Number.isSafeInteger(n)) {
+      // Keep the exact digits as a string rather than silently rounding.
+      unsafeInteger = true;
+      return v;
+    }
     return n;
   }
   return v;
@@ -1478,7 +1482,7 @@ function convert() {
         engine = pyState === 'loading' ? 'JS, loading Python...' : 'JS fallback';
         const unsafeNumber = Object.values(parsed).some(function (v) { return typeof v === 'number' && Number.isInteger(v) && !Number.isSafeInteger(v); });
         if (unsafeInteger || unsafeNumber) {
-          out.warnings.unshift('An integer beyond 2^53 cannot be represented exactly in the JS fallback; the Python engine keeps it exact');
+          out.warnings.unshift('An integer beyond 2^53 cannot be a JS number; the JS fallback left it as a string (the Python engine keeps it as an exact number)');
         }
       }
       result = out.result;
