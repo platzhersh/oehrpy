@@ -137,7 +137,7 @@ import "../styles/pages/converter.css";
     <h3>Why do I need a Web Template for FLAT → Canonical?</h3>
     <p>FLAT paths carry no RM types or archetype node ids, so a lossless round trip is impossible without the template. Fetch it from your CDR, e.g. EHRBase <code>GET /rest/openehr/v1/definition/template/adl1.4/&#123;template_id&#125;</code> with <code>Accept: application/openehr.wt+json</code>.</p>
     <h3>Can I do this in Python?</h3>
-    <p>Yes. oehrpy's serialization layer converts RM objects to and from Canonical JSON and FLAT. See the <a href="/docs/serialization.html">serialization guide</a>.</p>
+    <p>Yes. <code>oehrpy.serialization.flat_to_canonical(flat, web_template)</code> is the exact code this page runs for FLAT → Canonical (in your browser, through Pyodide; the runtime is about 10 MB on first use, cached afterwards). oehrpy's serialization layer also converts RM objects to and from Canonical JSON and FLAT. See the <a href="/docs/serialization.html">serialization guide</a>.</p>
     <h3>Is my data uploaded anywhere?</h3>
     <p>No. The conversion runs entirely in your browser.</p>
 </ToolAbout>
@@ -316,6 +316,7 @@ function setMode(mode) {
   document.getElementById('mode-flat').classList.toggle('active', mode === 'flat');
   document.getElementById('mode-tocanon').classList.toggle('active', mode === 'tocanon');
   document.getElementById('template-panel').classList.toggle('hidden', mode !== 'tocanon');
+  if (mode === 'tocanon') ensurePython();
   document.getElementById('platform-hint').textContent = mode === 'tocanon'
     ? 'Platform ignored: ctx/* keys and optional :0 indexes are both accepted'
     : (currentPlatform === 'ehrbase' ? 'No :0 index on single-occurrence nodes' : ':0 index on all multi-valued nodes');
@@ -762,7 +763,6 @@ function codePhrase(term, code) {
 function dvCoded(value, term, code) { return { _type: 'DV_CODED_TEXT', value: value, defining_code: codePhrase(term, code) }; }
 function humanize(id) { const s = id.replace(/_/g, ' '); return s.charAt(0).toUpperCase() + s.slice(1); }
 function num(v) { return (typeof v === 'string' && v.trim() !== '' && !isNaN(v)) ? Number(v) : v; }
-function pick(a, key) { return key in a ? a[key] : undefined; }
 
 // Split FLAT keys into { segs: [{id, idx}], attr, value }. ctx/* keys are collected separately.
 function parseFlatEntries(flat) {
@@ -898,7 +898,7 @@ function guessEntry(id, es, level) {
   sub.forEach(function (_, cid) { if (/event/.test(cid)) eventIds.push(cid); });
 
   if (eventIds.length === 0) {
-    return { _type: 'EVALUATION', name: name, data: { _type: 'ITEM_TREE', name: dvText('Tree'), items: guessItems(sub, level) } };
+    return { _type: 'EVALUATION', name: name, data: { _type: 'ITEM_TREE', name: dvText('Tree'), items: guessItems(sub, level + 1) } };
   }
 
   const entry = { _type: 'OBSERVATION', name: name };
@@ -930,7 +930,7 @@ function guessEntry(id, es, level) {
     }
   });
   entry.data = history;
-  if (protocol.size) entry.protocol = { _type: 'ITEM_TREE', name: dvText('Tree'), items: guessItems(protocol, level) };
+  if (protocol.size) entry.protocol = { _type: 'ITEM_TREE', name: dvText('Tree'), items: guessItems(protocol, level + 1) };
   return entry;
 }
 
@@ -1210,6 +1210,45 @@ function applyCtx(comp, ctx) {
   }
 }
 
+// ── Python engine (Pyodide) ──
+// The reference implementation is src/oehrpy/serialization/flat_to_canonical.py,
+// copied into /py/ at build time and run unchanged in the browser. The JS above
+// is only the fallback for when the Python runtime cannot be loaded.
+const PYODIDE_CDN = 'https://cdn.jsdelivr.net/pyodide/v0.27.1/full/';
+let pyState = 'idle'; // 'idle' | 'loading' | 'ready' | 'failed'
+let pyConvert = null;
+
+function ensurePython() {
+  if (pyState !== 'idle') return;
+  pyState = 'loading';
+  const script = document.createElement('script');
+  script.src = PYODIDE_CDN + 'pyodide.js';
+  script.onerror = function () { pyState = 'failed'; convert(); };
+  script.onload = async function () {
+    try {
+      const pyodide = await loadPyodide({ indexURL: PYODIDE_CDN });
+      const resp = await fetch('/py/oehrpy_flat_to_canonical.py');
+      if (!resp.ok) throw new Error('HTTP ' + resp.status + ' for the converter module');
+      pyodide.FS.writeFile('/home/pyodide/oehrpy_flat_to_canonical.py', await resp.text());
+      await pyodide.runPythonAsync(
+        'import json, sys\n' +
+        "sys.path.insert(0, '/home/pyodide')\n" +
+        'from oehrpy_flat_to_canonical import flat_to_canonical\n' +
+        'def _flat_to_canonical(flat_json, wt_json):\n' +
+        '    r = flat_to_canonical(json.loads(flat_json), json.loads(wt_json) if wt_json else None)\n' +
+        '    return json.dumps({"composition": r.composition, "warnings": r.warnings})\n'
+      );
+      pyConvert = pyodide.globals.get('_flat_to_canonical');
+      pyState = 'ready';
+    } catch (err) {
+      console.warn('Python engine unavailable, using the JS fallback:', err);
+      pyState = 'failed';
+    }
+    convert();
+  };
+  document.head.appendChild(script);
+}
+
 function resolveWebTemplate(obj) {
   const wt = (obj && obj.webTemplate) ? obj.webTemplate : obj;
   if (!wt || typeof wt !== 'object' || !wt.tree || typeof wt.tree !== 'object') {
@@ -1327,6 +1366,7 @@ function convert() {
   } else if (currentMode === 'tocanon') {
     // FLAT -> Canonical (exact with a Web Template, best-effort without)
     let wt = null;
+    let engine = '';
     const tmplText = document.getElementById('template-editor').value.trim();
     if (tmplText) {
       try {
@@ -1343,7 +1383,15 @@ function convert() {
     }
     document.getElementById('output-format-badge').textContent = wt ? 'CANONICAL JSON' : 'CANONICAL JSON (BEST-EFFORT)';
     try {
-      const out = flatToCanonical(parsed, wt);
+      let out;
+      if (pyConvert) {
+        const r = JSON.parse(pyConvert(JSON.stringify(parsed), wt ? JSON.stringify(wt) : null));
+        out = { result: r.composition, warnings: r.warnings };
+        engine = 'Python (oehrpy)';
+      } else {
+        out = flatToCanonical(parsed, wt);
+        engine = pyState === 'loading' ? 'JS, loading Python...' : 'JS fallback';
+      }
       result = out.result;
       warnings = out.warnings;
     } catch (e) {
@@ -1355,7 +1403,7 @@ function convert() {
       return;
     }
     const n = Object.keys(parsed).length;
-    stats.textContent = n + ' FLAT path' + (n !== 1 ? 's' : '') + ' converted' + (wt ? ' via Web Template' : '');
+    stats.textContent = n + ' FLAT path' + (n !== 1 ? 's' : '') + ' converted' + (wt ? ' via Web Template' : '') + ' \u00b7 ' + engine;
   } else {
     // FLAT -> Tree
     // Check for nested values

@@ -5,7 +5,8 @@ This module provides functions for serializing and deserializing
 openEHR RM objects to/from various formats:
 
 - Canonical JSON: Standard openEHR JSON with _type discriminator
-- FLAT format: Simplified format used by EHRBase
+- FLAT format: Simplified format used by EHRBase (and back to canonical via
+  :func:`flat_to_canonical`)
 - STRUCTURED format: Nested (all-arrays) variant of FLAT, see :mod:`.structured`
 """
 
@@ -23,6 +24,7 @@ from .flat import (
     flatten_dict,
     unflatten_dict,
 )
+from .flat_to_canonical import FlatToCanonicalResult, flat_to_canonical
 from .structured import from_structured, to_structured
 
 __all__ = [
@@ -38,6 +40,8 @@ __all__ = [
     "flatten_dict",
     "unflatten_dict",
     "FlatStyle",
+    "FlatToCanonicalResult",
+    "flat_to_canonical",
     # STRUCTURED format
     "to_structured",
     "from_structured",
