@@ -176,6 +176,37 @@ def _parse_entries(flat: dict[str, Any]) -> _Parsed:
     return _Parsed(entries, ctx, skipped)
 
 
+def _fold_composer_meta(entries: list[_Entry], root_id: str) -> list[_Entry]:
+    """Treat ``<root>/id_scheme`` and ``<root>/id_namespace`` as ``composer|id_*``.
+
+    ``FlatContext`` writes the composer reference metadata at the composition
+    root, next to ``<root>/composer|id``. Fold it into the composer's own
+    attributes so it is neither dropped nor reported as an unmatched path.
+    """
+    has_composer_id = any(
+        e.attr == "id"
+        and len(e.segs) == 2
+        and e.segs[0][0] == root_id
+        and e.segs[1] == ("composer", e.segs[1][1])
+        and e.segs[1][1] in (None, 0)
+        for e in entries
+    )
+    if not has_composer_id:
+        return entries
+    folded: list[_Entry] = []
+    for e in entries:
+        if (
+            len(e.segs) == 2
+            and e.segs[0][0] == root_id
+            and e.segs[1][0] in ("id_scheme", "id_namespace")
+            and e.attr == ""
+        ):
+            folded.append(_Entry(e.key, [e.segs[0], ("composer", None)], e.segs[1][0], e.value))
+        else:
+            folded.append(e)
+    return folded
+
+
 _Groups = dict[str, dict[int, list[_Entry]]]
 
 
@@ -423,6 +454,7 @@ def _build_guess(parsed: _Parsed) -> FlatToCanonicalResult:
         return FlatToCanonicalResult({}, ["No FLAT paths found"])
 
     root_id = entries[0].segs[0][0]
+    entries = _fold_composer_meta(entries, root_id)
     root_entries = [e for e in entries if e.segs[0][0] == root_id]
     comp: dict[str, Any] = {
         "_type": "COMPOSITION",
@@ -690,6 +722,7 @@ def _build_from_template(wt: dict[str, Any], parsed: _Parsed) -> FlatToCanonical
                 attach(node, obj, child, by_idx[idx], level + 1)
 
     root_id = tree["id"]
+    parsed.entries = _fold_composer_meta(parsed.entries, root_id)
     root_entries = [e for e in parsed.entries if e.segs[0][0] == root_id]
     if tree.get("rmType") != "COMPOSITION":
         warnings.append(f"Web Template root is '{tree.get('rmType')}', expected COMPOSITION")
@@ -736,9 +769,23 @@ def _apply_ctx(comp: dict[str, Any], ctx: dict[str, Any], warnings: list[str]) -
         comp["language"] = _code_phrase("ISO_639-1", ctx["language"])
     if ctx.get("territory") and not (comp.get("territory") or {}).get("code_string"):
         comp["territory"] = _code_phrase("ISO_3166-1", ctx["territory"])
-    if ctx.get("composer_name"):
-        composer = comp.setdefault("composer", {"_type": "PARTY_IDENTIFIED"})
-        composer.setdefault("name", ctx["composer_name"])
+    if ctx.get("composer_name") or ctx.get("composer_id"):
+        attrs: dict[str, Any] = {}
+        if ctx.get("composer_name"):
+            attrs["name"] = ctx["composer_name"]
+        if ctx.get("composer_id"):
+            attrs["id"] = ctx["composer_id"]
+            for key in ("id_scheme", "id_namespace"):
+                if ctx.get(key):
+                    attrs[key] = ctx[key]
+        party = _party_from_attrs(attrs) or {"_type": "PARTY_IDENTIFIED"}
+        composer = comp.setdefault("composer", party)
+        if "name" not in composer and "name" in party:
+            composer["name"] = party["name"]
+        if not composer.get("identifiers") and not composer.get("external_ref"):
+            for key in ("identifiers", "external_ref"):
+                if key in party:
+                    composer[key] = party[key]
     if ctx.get("time") or ctx.get("end_time") or ctx.get("setting"):
         c = comp.setdefault("context", {"_type": "EVENT_CONTEXT"})
         if ctx.get("time") and not (c.get("start_time") or {}).get("value"):

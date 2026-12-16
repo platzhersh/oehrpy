@@ -763,7 +763,17 @@ function codePhrase(term, code) {
 }
 function dvCoded(value, term, code) { return { _type: 'DV_CODED_TEXT', value: value, defining_code: codePhrase(term, code) }; }
 function humanize(id) { const s = id.replace(/_/g, ' '); return s.charAt(0).toUpperCase() + s.slice(1); }
-function num(v) { return (typeof v === 'string' && v.trim() !== '' && !isNaN(v)) ? Number(v) : v; }
+// Integers beyond 2^53 cannot be held exactly by a JS Number; num() flags them so the
+// JS fallback can warn (the Python engine keeps them exact).
+let unsafeInteger = false;
+function num(v) {
+  if (typeof v === 'string' && v.trim() !== '' && !isNaN(v)) {
+    const n = Number(v);
+    if (/^[+-]?\d+$/.test(v.trim()) && !Number.isSafeInteger(n)) unsafeInteger = true;
+    return n;
+  }
+  return v;
+}
 
 // Split FLAT keys into { segs: [{id, idx}], attr, value }. ctx/* keys are collected separately.
 function parseFlatEntries(flat) {
@@ -970,12 +980,29 @@ function guessContext(es) {
   return ctxObj;
 }
 
-function buildGuess(parsed) {
-  const entries = parsed.entries;
-  const warnings = [];
-  if (!entries.length) return { result: {}, warnings: ['No FLAT paths found'] };
+// FlatContext writes <root>/id_scheme and <root>/id_namespace next to <root>/composer|id:
+// fold them into the composer's own attributes instead of dropping or mis-reporting them.
+function foldComposerMeta(entries, rootId) {
+  const hasComposerId = entries.some(function (e) {
+    return e.attr === 'id' && e.segs.length === 2 && e.segs[0].id === rootId &&
+      e.segs[1].id === 'composer' && (e.segs[1].idx === null || e.segs[1].idx === 0);
+  });
+  if (!hasComposerId) return entries;
+  return entries.map(function (e) {
+    if (e.segs.length === 2 && e.segs[0].id === rootId && e.attr === '' &&
+        (e.segs[1].id === 'id_scheme' || e.segs[1].id === 'id_namespace')) {
+      return { key: e.key, segs: [e.segs[0], { id: 'composer', idx: null }], attr: e.segs[1].id, value: e.value, used: false };
+    }
+    return e;
+  });
+}
 
-  const rootId = entries[0].segs[0].id;
+function buildGuess(parsed) {
+  const warnings = [];
+  if (!parsed.entries.length) return { result: {}, warnings: ['No FLAT paths found'] };
+
+  const rootId = parsed.entries[0].segs[0].id;
+  const entries = foldComposerMeta(parsed.entries, rootId);
   const rootEntries = entries.filter(function (e) { return e.segs[0].id === rootId; });
   const comp = { _type: 'COMPOSITION', name: dvText(humanize(rootId)), category: dvCoded('event', 'openehr', '433') };
   const content = [];
@@ -1198,6 +1225,7 @@ function buildFromTemplate(wt, parsed) {
     });
   }
 
+  parsed.entries = foldComposerMeta(parsed.entries, tree.id);
   const rootEntries = parsed.entries.filter(function (e) { return e.segs[0].id === tree.id; });
   if (tree.rmType !== 'COMPOSITION') warnings.push("Web Template root is '" + tree.rmType + "', expected COMPOSITION");
   if (!rootEntries.length && parsed.entries.length) {
@@ -1231,9 +1259,21 @@ function applyCtx(comp, ctx, warnings) {
   // A node counts as a gap when it is missing or incomplete; complete values are kept.
   if (ctx.language && !(comp.language && comp.language.code_string)) comp.language = codePhrase('ISO_639-1', ctx.language);
   if (ctx.territory && !(comp.territory && comp.territory.code_string)) comp.territory = codePhrase('ISO_3166-1', ctx.territory);
-  if (ctx.composer_name) {
-    const composer = comp.composer || (comp.composer = { _type: 'PARTY_IDENTIFIED' });
-    if (!('name' in composer)) composer.name = ctx.composer_name;
+  if (ctx.composer_name || ctx.composer_id) {
+    const attrs = {};
+    if (ctx.composer_name) attrs.name = ctx.composer_name;
+    if (ctx.composer_id) {
+      attrs.id = ctx.composer_id;
+      if (ctx.id_scheme) attrs.id_scheme = ctx.id_scheme;
+      if (ctx.id_namespace) attrs.id_namespace = ctx.id_namespace;
+    }
+    const party = partyFromAttrs(attrs) || { _type: 'PARTY_IDENTIFIED' };
+    const composer = comp.composer || (comp.composer = party);
+    if (!('name' in composer) && 'name' in party) composer.name = party.name;
+    if (!(composer.identifiers && composer.identifiers.length) && !composer.external_ref) {
+      if (party.identifiers) composer.identifiers = party.identifiers;
+      if (party.external_ref) composer.external_ref = party.external_ref;
+    }
   }
   if (ctx.time || ctx.end_time || ctx.setting) {
     const c = comp.context || (comp.context = { _type: 'EVENT_CONTEXT' });
@@ -1274,7 +1314,7 @@ function ensurePython() {
         'from oehrpy_flat_to_canonical import flat_to_canonical\n' +
         'def _flat_to_canonical(flat_json, wt_json):\n' +
         '    r = flat_to_canonical(json.loads(flat_json), json.loads(wt_json) if wt_json else None)\n' +
-        '    return json.dumps({"composition": r.composition, "warnings": r.warnings})\n'
+        '    return json.dumps({"composition_json": json.dumps(r.composition, indent=2, ensure_ascii=False), "warnings": r.warnings})\n'
       );
       pyConvert = pyodide.globals.get('_flat_to_canonical');
       pyState = 'ready';
@@ -1383,6 +1423,7 @@ function convert() {
   }
 
   let result;
+  let resultJson = null;
   let warnings = [];
 
   if (currentMode === 'canonical') {
@@ -1425,12 +1466,20 @@ function convert() {
     try {
       let out;
       if (pyConvert) {
-        const r = JSON.parse(pyConvert(JSON.stringify(parsed), wt ? JSON.stringify(wt) : null));
-        out = { result: r.composition, warnings: r.warnings };
+        // Hand Python the raw text and keep its serialized output as is, so large
+        // integers survive parsing, rendering and Copy (JS Numbers would round them).
+        const r = JSON.parse(pyConvert(input, tmplText || null));
+        resultJson = r.composition_json;
+        out = { result: null, warnings: r.warnings };
         engine = 'Python (oehrpy)';
       } else {
+        unsafeInteger = false;
         out = flatToCanonical(parsed, wt);
         engine = pyState === 'loading' ? 'JS, loading Python...' : 'JS fallback';
+        const unsafeNumber = Object.values(parsed).some(function (v) { return typeof v === 'number' && Number.isInteger(v) && !Number.isSafeInteger(v); });
+        if (unsafeInteger || unsafeNumber) {
+          out.warnings.unshift('An integer beyond 2^53 cannot be represented exactly in the JS fallback; the Python engine keeps it exact');
+        }
       }
       result = out.result;
       warnings = out.warnings;
@@ -1468,7 +1517,7 @@ function convert() {
   }
 
   // Display result
-  const jsonStr = JSON.stringify(result, null, 2);
+  const jsonStr = resultJson !== null ? resultJson : JSON.stringify(result, null, 2);
   lastOutput = jsonStr;
   outputDisplay.innerHTML = highlightJSON(jsonStr);
 
@@ -1582,6 +1631,8 @@ document.getElementById('input-editor').addEventListener('keydown', function(e) 
     const end = this.selectionEnd;
     this.value = this.value.substring(0, start) + '  ' + this.value.substring(end);
     this.selectionStart = this.selectionEnd = start + 2;
+    // A programmatic edit fires no input event; dispatch one so conversion (and Copy/Swap) see it.
+    this.dispatchEvent(new Event('input', { bubbles: true }));
   }
 });
 

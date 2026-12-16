@@ -381,3 +381,57 @@ class TestReviewFixes:
         }
         events = flat_to_canonical(flat).composition["content"][0]["data"]["events"]
         assert [e["data"]["items"][0]["value"]["magnitude"] for e in events] == [1, 2]
+
+
+class TestComposerMetadata:
+    def test_root_scheme_and_namespace_attach_to_composer(self) -> None:
+        flat = {
+            "c/composer|id": "42",
+            "c/id_scheme": "HR",
+            "c/id_namespace": "ns",
+            "c/e/x": "ok",
+        }
+        result = flat_to_canonical(flat)
+        composer = result.composition["composer"]
+        assert composer["external_ref"]["namespace"] == "ns"
+        assert composer["external_ref"]["id"]["scheme"] == "HR"
+        assert [c["name"]["value"] for c in result.composition["content"]] == ["E"]
+
+    def test_root_scheme_and_namespace_with_template(self) -> None:
+        flat = {
+            **FLAT,
+            "vital_signs/composer|id": "42",
+            "vital_signs/id_scheme": "HR",
+            "vital_signs/id_namespace": "ns",
+        }
+        result = flat_to_canonical(flat, WEB_TEMPLATE)
+        assert result.composition["composer"]["external_ref"]["id"]["scheme"] == "HR"
+        assert result.warnings == []
+
+    def test_indexed_composer_ids_stay_plain_identifiers(self) -> None:
+        flat = {"c/composer:0|id": "A", "c/composer:1|id": "B", "c/e/x": 1}
+        composer = flat_to_canonical(flat).composition["composer"]
+        assert [i["id"] for i in composer["identifiers"]] == ["A", "B"]
+        assert "external_ref" not in composer
+
+    def test_ctx_composer_id_is_kept(self) -> None:
+        flat = {
+            **{k: v for k, v in FLAT.items() if "composer" not in k},
+            "ctx/composer_name": "Dr. Lee",
+            "ctx/composer_id": "42",
+            "ctx/id_scheme": "HR",
+            "ctx/id_namespace": "ns",
+        }
+        for wt in (WEB_TEMPLATE, None):
+            composer = flat_to_canonical(flat, wt).composition["composer"]
+            assert composer["name"] == "Dr. Lee"
+            assert composer["external_ref"]["id"] == {
+                "_type": "GENERIC_ID",
+                "value": "42",
+                "scheme": "HR",
+            }
+
+    def test_ctx_composer_id_without_scheme_is_an_identifier(self) -> None:
+        flat = {"ctx/composer_id": "42", "c/e/x": 1}
+        composer = flat_to_canonical(flat).composition["composer"]
+        assert composer["identifiers"][0]["id"] == "42"
