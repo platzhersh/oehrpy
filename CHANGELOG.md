@@ -1,6 +1,15 @@
 # CHANGELOG
 
 
+## v0.21.0 (2026-12-16)
+
+### Features
+
+- **serialization**: Add flat_to_canonical and a FLAT to Canonical converter mode (#133)
+  ([#133](https://github.com/platzhersh/oehrpy/pull/133),
+  [`1e42bff`](https://github.com/platzhersh/oehrpy/commit/1e42bff12d11453ead0cc04285a040bbf3cb5b7e))
+
+
 ## v0.20.0 (2026-12-06)
 
 ### Features
