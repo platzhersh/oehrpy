@@ -151,6 +151,7 @@ CodeEditor.attach(document.getElementById('template-editor'), 'json');
 let currentMode = 'canonical';  // 'canonical', 'tocanon' or 'flat'
 let currentPlatform = 'ehrbase'; // 'ehrbase' or 'better'
 let debounceTimer = null;
+let convertPending = false;
 let lastOutput = '';
 
 // ── DV_TYPE_MAP ──
@@ -748,12 +749,12 @@ function flatToTree(flat) {
 //   * without one: a best-effort structural guess from the key names and the
 //     |attribute suffixes (|magnitude + |unit -> DV_QUANTITY, ...).
 const FLAT_RESERVED = new Set(['__proto__', 'prototype', 'constructor']);
-const MULTI_ATTRS = new Set(['content', 'items', 'events', 'activities', 'links', 'other_participations', 'parts']);
+const MULTI_ATTRS = new Set(['content', 'items', 'events', 'activities', 'rows', 'links', 'other_participations', 'parts']);
 const SETTING_CODES = {
   'home': '225', 'emergency care': '227', 'primary medical care': '228', 'primary nursing care': '229',
   'primary allied health care': '230', 'midwifery care': '231', 'secondary medical care': '232',
   'secondary nursing care': '233', 'secondary allied health care': '234', 'complementary health care': '235',
-  'dental primary care': '236', 'dental secondary care': '237', 'other care': '238'
+  'dental care': '236', 'nursing home care': '237', 'other care': '238'
 };
 
 function dvText(v) { return { _type: 'DV_TEXT', value: v }; }
@@ -797,6 +798,10 @@ function childGroups(entries, level) {
     if (!byIdx.has(i)) byIdx.set(i, []);
     byIdx.get(i).push(e);
   });
+  // Occurrence order must not depend on the order of the JSON keys.
+  groups.forEach(function (byIdx, id) {
+    groups.set(id, new Map(Array.from(byIdx.entries()).sort(function (x, y) { return x[0] - y[0]; })));
+  });
   return groups;
 }
 
@@ -814,12 +819,25 @@ function partyFromAttrs(a) {
   const p = { _type: 'PARTY_IDENTIFIED' };
   if ('name' in a) p.name = a.name;
   if ('id' in a) {
-    p.external_ref = {
-      _type: 'PARTY_REF', namespace: a.id_namespace || 'default', type: 'PERSON',
-      id: { _type: 'GENERIC_ID', value: a.id, scheme: a.id_scheme || 'default' }
-    };
+    if ('id_scheme' in a || 'id_namespace' in a) {
+      p.external_ref = {
+        _type: 'PARTY_REF', namespace: a.id_namespace || 'default', type: 'PERSON',
+        id: { _type: 'GENERIC_ID', value: a.id, scheme: a.id_scheme || 'default' }
+      };
+    } else {
+      const ident = { _type: 'DV_IDENTIFIER', id: a.id };
+      ['type', 'issuer', 'assigner'].forEach(function (k) { if (k in a) ident[k] = a[k]; });
+      p.identifiers = [ident];
+    }
   }
   return p;
+}
+
+// Fold a further party instance (e.g. composer:1|id) into the first one.
+function mergeParty(into, other) {
+  if (!('name' in into) && 'name' in other) into.name = other.name;
+  if (!('external_ref' in into) && 'external_ref' in other) into.external_ref = other.external_ref;
+  if (other.identifiers) into.identifiers = (into.identifiers || []).concat(other.identifiers);
 }
 
 // Heuristic: pick the RM data type from the |attributes present.
@@ -968,8 +986,11 @@ function buildGuess(parsed) {
       const a = attrsOf(first, 2, true);
       if ('code' in a) comp[id] = codePhrase(a.terminology || (id === 'language' ? 'ISO_639-1' : 'ISO_3166-1'), a.code);
     } else if (id === 'composer') {
-      const p = partyFromAttrs(attrsOf(first, 2, true));
-      if (p) comp.composer = p;
+      byIdx.forEach(function (es) {
+        const p = partyFromAttrs(attrsOf(es, 2, true));
+        if (p && comp.composer) mergeParty(comp.composer, p);
+        else if (p) comp.composer = p;
+      });
     } else if (id === 'category') {
       const a = attrsOf(first, 2, true);
       if ('code' in a) comp.category = dvCoded(a.value !== undefined ? a.value : a.code, a.terminology || 'openehr', a.code);
@@ -980,7 +1001,7 @@ function buildGuess(parsed) {
     }
   });
   if (content.length) comp.content = content;
-  applyCtx(comp, parsed.ctx);
+  applyCtx(comp, parsed.ctx, warnings);
   warnings.push('Best-effort: RM types are guessed from key names and |suffixes and archetype_node_ids are missing. Add a Web Template for an exact result.');
   return { result: comp, warnings: warnings };
 }
@@ -1018,6 +1039,7 @@ function intermediateType(parentType, attr) {
   return 'ITEM_TREE';
 }
 
+const EVENT_TYPES = new Set(['POINT_EVENT', 'INTERVAL_EVENT', 'EVENT']);
 const STRUCTURAL_TYPES = new Set(['COMPOSITION', 'SECTION', 'OBSERVATION', 'EVALUATION', 'INSTRUCTION', 'ACTION',
   'ADMIN_ENTRY', 'GENERIC_ENTRY', 'ACTIVITY', 'CLUSTER', 'POINT_EVENT', 'INTERVAL_EVENT', 'EVENT', 'EVENT_CONTEXT',
   'ITEM_TREE', 'ITEM_LIST', 'ITEM_SINGLE', 'ITEM_TABLE', 'HISTORY', 'ELEMENT', 'ISM_TRANSITION', 'INSTRUCTION_DETAILS']);
@@ -1112,7 +1134,10 @@ function buildFromTemplate(wt, parsed) {
   }
 
   function put(container, attr, obj) {
-    if (MULTI_ATTRS.has(attr)) {
+    const existing = container[attr];
+    if (!MULTI_ATTRS.has(attr) && existing && existing._type === 'PARTY_IDENTIFIED' && obj._type === 'PARTY_IDENTIFIED') {
+      mergeParty(existing, obj);
+    } else if (MULTI_ATTRS.has(attr)) {
       if (!container[attr]) container[attr] = [];
       container[attr].push(obj);
     } else {
@@ -1158,7 +1183,15 @@ function buildFromTemplate(wt, parsed) {
     const groups = childGroups(es, level);
     (node.children || []).forEach(function (child) {
       const byIdx = groups.get(child.id);
-      if (!byIdx) return;
+      if (!byIdx) {
+        if (EVENT_TYPES.has(child.rmType)) {
+          // EHRBase 2.x may leave out the event segment: look through it.
+          const inner = new Set((child.children || []).map(function (c) { return c.id; }));
+          const hits = es.filter(function (e) { return e.segs.length > level && inner.has(e.segs[level].id); });
+          if (hits.length) attach(node, obj, child, hits, level);
+        }
+        return;
+      }
       Array.from(byIdx.keys()).sort(function (x, y) { return x - y; }).forEach(function (i) {
         attach(node, obj, child, byIdx.get(i), level + 1);
       });
@@ -1182,30 +1215,35 @@ function buildFromTemplate(wt, parsed) {
   rootEntries.forEach(function (e) { if (e.segs.length === 1) e.used = true; });
   placeChildren(tree, comp, rootEntries, 1);
   if (!comp.category) comp.category = dvCoded('event', 'openehr', '433');
-  applyCtx(comp, parsed.ctx);
+  applyCtx(comp, parsed.ctx, warnings);
 
   const unused = parsed.entries.filter(function (e) { return !e.used; });
   if (unused.length) {
     const shown = unused.slice(0, 3).map(function (e) { return e.key; }).join(', ');
     warnings.push(unused.length + ' FLAT path' + (unused.length !== 1 ? 's' : '') + ' did not match the Web Template: ' + shown + (unused.length > 3 ? ', ...' : ''));
   }
-  if (!comp.context || !comp.context.start_time) warnings.push('No context/start_time (or ctx/time) given; the composition is incomplete');
+  if (!(comp.context && comp.context.start_time && comp.context.start_time.value)) warnings.push('No context/start_time (or ctx/time) given; the composition is incomplete');
   return { result: comp, warnings: warnings };
 }
 
 // ctx/* (EHRBase/Better composition context shortcuts) fill gaps the tree keys left open.
-function applyCtx(comp, ctx) {
-  if (ctx.language && !comp.language) comp.language = codePhrase('ISO_639-1', ctx.language);
-  if (ctx.territory && !comp.territory) comp.territory = codePhrase('ISO_3166-1', ctx.territory);
-  if (ctx.composer_name && !comp.composer) comp.composer = { _type: 'PARTY_IDENTIFIED', name: ctx.composer_name };
+function applyCtx(comp, ctx, warnings) {
+  // A node counts as a gap when it is missing or incomplete; complete values are kept.
+  if (ctx.language && !(comp.language && comp.language.code_string)) comp.language = codePhrase('ISO_639-1', ctx.language);
+  if (ctx.territory && !(comp.territory && comp.territory.code_string)) comp.territory = codePhrase('ISO_3166-1', ctx.territory);
+  if (ctx.composer_name) {
+    const composer = comp.composer || (comp.composer = { _type: 'PARTY_IDENTIFIED' });
+    if (!('name' in composer)) composer.name = ctx.composer_name;
+  }
   if (ctx.time || ctx.end_time || ctx.setting) {
     const c = comp.context || (comp.context = { _type: 'EVENT_CONTEXT' });
-    if (ctx.time && !c.start_time) c.start_time = { _type: 'DV_DATE_TIME', value: ctx.time };
-    if (ctx.end_time && !c.end_time) c.end_time = { _type: 'DV_DATE_TIME', value: ctx.end_time };
+    if (ctx.time && !(c.start_time && c.start_time.value)) c.start_time = { _type: 'DV_DATE_TIME', value: ctx.time };
+    if (ctx.end_time && !(c.end_time && c.end_time.value)) c.end_time = { _type: 'DV_DATE_TIME', value: ctx.end_time };
     if (ctx.setting && !c.setting) {
       const s = String(ctx.setting);
       const code = /^\d+$/.test(s) ? s : SETTING_CODES[s.toLowerCase()];
       if (code) c.setting = dvCoded(s, 'openehr', code);
+      else warnings.push("Unknown ctx/setting '" + s + "'; use an openEHR setting code or label");
     }
   }
 }
@@ -1289,6 +1327,8 @@ function highlightJSON(json) {
 
 // ── Convert ──
 function convert() {
+  convertPending = false;
+  clearTimeout(debounceTimer);
   const editor = document.getElementById('input-editor');
   const outputDisplay = document.getElementById('output-display');
   const errorBar = document.getElementById('error-bar');
@@ -1445,11 +1485,13 @@ function convert() {
 // ── Debounced input handler ──
 document.getElementById('input-editor').addEventListener('input', function() {
   clearTimeout(debounceTimer);
+  convertPending = true;
   debounceTimer = setTimeout(convert, 300);
 });
 
 document.getElementById('template-editor').addEventListener('input', function() {
   clearTimeout(debounceTimer);
+  convertPending = true;
   debounceTimer = setTimeout(convert, 300);
 });
 
@@ -1480,15 +1522,17 @@ function clearAll() {
 }
 
 function swapPanels() {
+  if (convertPending) convert();
   if (!lastOutput) return;
 
   const payload = lastOutput;
   const editor = document.getElementById('input-editor');
 
   // Swap mode (triggers convert(), which clears lastOutput — hence the save above)
-  // Canonical -> FLAT swaps to its true inverse, FLAT -> Canonical
+  // The flattener's output is not valid FLAT input for FLAT -> Canonical (it writes
+  // name/value|attr paths), so Canonical -> FLAT swaps to the Tree view, as before.
   if (currentMode === 'canonical') {
-    setMode('tocanon');
+    setMode('flat');
   } else {
     setMode('canonical');
   }
@@ -1499,6 +1543,8 @@ function swapPanels() {
 }
 
 function copyOutput() {
+  // Never copy output built from an input or template that has since changed.
+  if (convertPending) convert();
   if (!lastOutput) return;
 
   navigator.clipboard.writeText(lastOutput).then(function() {

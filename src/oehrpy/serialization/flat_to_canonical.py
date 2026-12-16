@@ -28,7 +28,7 @@ __all__ = ["FlatToCanonicalResult", "flat_to_canonical"]
 
 _RESERVED = frozenset({"__proto__", "prototype", "constructor"})
 _MULTI_ATTRS = frozenset(
-    {"content", "items", "events", "activities", "links", "other_participations", "parts"}
+    {"content", "items", "events", "activities", "rows", "links", "other_participations", "parts"}
 )
 _SETTING_CODES = {
     "home": "225",
@@ -41,8 +41,8 @@ _SETTING_CODES = {
     "secondary nursing care": "233",
     "secondary allied health care": "234",
     "complementary health care": "235",
-    "dental primary care": "236",
-    "dental secondary care": "237",
+    "dental care": "236",
+    "nursing home care": "237",
     "other care": "238",
 }
 _STRUCTURAL_TYPES = frozenset(
@@ -71,6 +71,7 @@ _STRUCTURAL_TYPES = frozenset(
         "INSTRUCTION_DETAILS",
     }
 )
+_EVENT_TYPES = frozenset({"POINT_EVENT", "INTERVAL_EVENT", "EVENT"})
 _INDEX_RE = re.compile(r"^(.+):(\d+)$")
 
 
@@ -113,14 +114,19 @@ def _humanize(node_id: str) -> str:
 
 
 def _num(v: Any) -> Any:
-    """Coerce numeric strings to numbers; leave everything else alone."""
-    if isinstance(v, str) and v.strip() != "":
-        try:
-            f = float(v)
-        except ValueError:
-            return v
-        return int(f) if f.is_integer() and "." not in v and "e" not in v.lower() else f
-    return v
+    """Coerce numeric strings to numbers; leave everything else alone.
+
+    Integer-form strings go through ``int`` directly so large values keep their precision.
+    """
+    if not isinstance(v, str) or v.strip() == "":
+        return v
+    text = v.strip()
+    if re.fullmatch(r"[+-]?\d+", text):
+        return int(text)
+    try:
+        return float(text)
+    except ValueError:
+        return v
 
 
 def _is_int(v: Any) -> bool:
@@ -181,7 +187,8 @@ def _child_groups(entries: list[_Entry], level: int) -> _Groups:
             continue
         node_id, idx = e.segs[level]
         groups.setdefault(node_id, {}).setdefault(0 if idx is None else idx, []).append(e)
-    return groups
+    # Occurrence order must not depend on the order of the JSON keys.
+    return {node_id: dict(sorted(by_idx.items())) for node_id, by_idx in groups.items()}
 
 
 def _attrs_of(entries: list[_Entry], level: int, mark_used: bool = False) -> dict[str, Any]:
@@ -206,17 +213,34 @@ def _party_from_attrs(a: dict[str, Any]) -> dict[str, Any] | None:
     if "name" in a:
         party["name"] = a["name"]
     if "id" in a:
-        party["external_ref"] = {
-            "_type": "PARTY_REF",
-            "namespace": a.get("id_namespace") or "default",
-            "type": "PERSON",
-            "id": {
-                "_type": "GENERIC_ID",
-                "value": a["id"],
-                "scheme": a.get("id_scheme") or "default",
-            },
-        }
+        if "id_scheme" in a or "id_namespace" in a:
+            party["external_ref"] = {
+                "_type": "PARTY_REF",
+                "namespace": a.get("id_namespace") or "default",
+                "type": "PERSON",
+                "id": {
+                    "_type": "GENERIC_ID",
+                    "value": a["id"],
+                    "scheme": a.get("id_scheme") or "default",
+                },
+            }
+        else:
+            ident: dict[str, Any] = {"_type": "DV_IDENTIFIER", "id": a["id"]}
+            for k in ("type", "issuer", "assigner"):
+                if k in a:
+                    ident[k] = a[k]
+            party["identifiers"] = [ident]
     return party
+
+
+def _merge_party(into: dict[str, Any], other: dict[str, Any]) -> None:
+    """Fold a further party instance (e.g. ``composer:1|id``) into the first one."""
+    if "name" not in into and "name" in other:
+        into["name"] = other["name"]
+    if "external_ref" not in into and "external_ref" in other:
+        into["external_ref"] = other["external_ref"]
+    if other.get("identifiers"):
+        into.setdefault("identifiers", []).extend(other["identifiers"])
 
 
 # ── Best-effort (no Web Template) ───────────────────────────────────
@@ -414,9 +438,12 @@ def _build_guess(parsed: _Parsed) -> FlatToCanonicalResult:
                 default = "ISO_639-1" if node_id == "language" else "ISO_3166-1"
                 comp[node_id] = _code_phrase(a.get("terminology") or default, a["code"])
         elif node_id == "composer":
-            party = _party_from_attrs(_attrs_of(first, 2, True))
-            if party:
-                comp["composer"] = party
+            for es in by_idx.values():
+                party = _party_from_attrs(_attrs_of(es, 2, True))
+                if party and "composer" in comp:
+                    _merge_party(comp["composer"], party)
+                elif party:
+                    comp["composer"] = party
         elif node_id == "category":
             a = _attrs_of(first, 2, True)
             if "code" in a:
@@ -431,15 +458,13 @@ def _build_guess(parsed: _Parsed) -> FlatToCanonicalResult:
             content.extend(_guess_entry(node_id, es, 2) for es in by_idx.values())
     if content:
         comp["content"] = content
-    _apply_ctx(comp, parsed.ctx)
-    return FlatToCanonicalResult(
-        comp,
-        [
-            "Best-effort: RM types are guessed from key names and |suffixes and "
-            "archetype_node_ids are missing. Add a Web Template for an exact result."
-        ],
-        exact=False,
+    warnings: list[str] = []
+    _apply_ctx(comp, parsed.ctx, warnings)
+    warnings.append(
+        "Best-effort: RM types are guessed from key names and |suffixes and "
+        "archetype_node_ids are missing. Add a Web Template for an exact result."
     )
+    return FlatToCanonicalResult(comp, warnings, exact=False)
 
 
 # ── Web Template driven ─────────────────────────────────────────────
@@ -566,7 +591,14 @@ def _build_from_template(wt: dict[str, Any], parsed: _Parsed) -> FlatToCanonical
     intermediates: dict[int, dict[str, dict[str, Any]]] = {}
 
     def put(container: dict[str, Any], attr: str, obj: dict[str, Any]) -> None:
-        if attr in _MULTI_ATTRS:
+        existing = container.get(attr)
+        if (
+            attr not in _MULTI_ATTRS
+            and isinstance(existing, dict)
+            and existing.get("_type") == obj.get("_type") == "PARTY_IDENTIFIED"
+        ):
+            _merge_party(existing, obj)
+        elif attr in _MULTI_ATTRS:
             container.setdefault(attr, []).append(obj)
         else:
             container[attr] = obj
@@ -647,6 +679,12 @@ def _build_from_template(wt: dict[str, Any], parsed: _Parsed) -> FlatToCanonical
         for child in node.get("children") or []:
             by_idx = groups.get(child["id"])
             if not by_idx:
+                if child.get("rmType") in _EVENT_TYPES:
+                    # EHRBase 2.x may leave out the event segment: look through it.
+                    inner = {c["id"] for c in child.get("children") or []}
+                    hits = [e for e in es if len(e.segs) > level and e.segs[level][0] in inner]
+                    if hits:
+                        attach(node, obj, child, hits, level)
                 continue
             for idx in sorted(by_idx):
                 attach(node, obj, child, by_idx[idx], level + 1)
@@ -676,37 +714,44 @@ def _build_from_template(wt: dict[str, Any], parsed: _Parsed) -> FlatToCanonical
             e.used = True
     place_children(tree, comp, root_entries, 1)
     comp.setdefault("category", _dv_coded("event", "openehr", "433"))
-    _apply_ctx(comp, parsed.ctx)
+    _apply_ctx(comp, parsed.ctx, warnings)
 
     unused = [e for e in parsed.entries if not e.used]
     if unused:
         shown = ", ".join(e.key for e in unused[:3]) + (", ..." if len(unused) > 3 else "")
         plural = "s" if len(unused) != 1 else ""
         warnings.append(f"{len(unused)} FLAT path{plural} did not match the Web Template: {shown}")
-    if not (comp.get("context") or {}).get("start_time"):
+    if not ((comp.get("context") or {}).get("start_time") or {}).get("value"):
         warnings.append("No context/start_time (or ctx/time) given; the composition is incomplete")
     return FlatToCanonicalResult(comp, warnings, exact=True)
 
 
-def _apply_ctx(comp: dict[str, Any], ctx: dict[str, Any]) -> None:
-    """``ctx/*`` shortcuts (EHRBase/Better) fill gaps the tree keys left open."""
-    if ctx.get("language") and "language" not in comp:
+def _apply_ctx(comp: dict[str, Any], ctx: dict[str, Any], warnings: list[str]) -> None:
+    """``ctx/*`` shortcuts (EHRBase/Better) fill gaps the tree keys left open.
+
+    A node counts as a gap when it is missing or incomplete (for example a
+    ``language|terminology`` key without a code); complete values are kept.
+    """
+    if ctx.get("language") and not (comp.get("language") or {}).get("code_string"):
         comp["language"] = _code_phrase("ISO_639-1", ctx["language"])
-    if ctx.get("territory") and "territory" not in comp:
+    if ctx.get("territory") and not (comp.get("territory") or {}).get("code_string"):
         comp["territory"] = _code_phrase("ISO_3166-1", ctx["territory"])
-    if ctx.get("composer_name") and "composer" not in comp:
-        comp["composer"] = {"_type": "PARTY_IDENTIFIED", "name": ctx["composer_name"]}
+    if ctx.get("composer_name"):
+        composer = comp.setdefault("composer", {"_type": "PARTY_IDENTIFIED"})
+        composer.setdefault("name", ctx["composer_name"])
     if ctx.get("time") or ctx.get("end_time") or ctx.get("setting"):
         c = comp.setdefault("context", {"_type": "EVENT_CONTEXT"})
-        if ctx.get("time") and "start_time" not in c:
+        if ctx.get("time") and not (c.get("start_time") or {}).get("value"):
             c["start_time"] = {"_type": "DV_DATE_TIME", "value": ctx["time"]}
-        if ctx.get("end_time") and "end_time" not in c:
+        if ctx.get("end_time") and not (c.get("end_time") or {}).get("value"):
             c["end_time"] = {"_type": "DV_DATE_TIME", "value": ctx["end_time"]}
         if ctx.get("setting") and "setting" not in c:
             s = str(ctx["setting"])
             code = s if s.isdigit() else _SETTING_CODES.get(s.lower())
             if code:
                 c["setting"] = _dv_coded(s, "openehr", code)
+            else:
+                warnings.append(f"Unknown ctx/setting '{s}'; use an openEHR setting code or label")
 
 
 # ── Public API ──────────────────────────────────────────────────────

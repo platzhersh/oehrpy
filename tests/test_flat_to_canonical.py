@@ -288,3 +288,96 @@ class TestBestEffort:
         result = flat_to_canonical(flat)
         assert result.warnings[0] == "1 key with nested values ignored"
         assert "__proto__" not in str(result.composition)
+
+
+class TestReviewFixes:
+    def test_item_table_rows_stay_a_list(self) -> None:
+        wt = copy.deepcopy(WEB_TEMPLATE)
+        wt["tree"]["children"].append(
+            {
+                "id": "tbl",
+                "localizedName": "Tbl",
+                "rmType": "ITEM_TABLE",
+                "nodeId": "at0100",
+                "aqlPath": "/content[x]/data[at0099]",
+                "children": [
+                    {
+                        "id": "row",
+                        "localizedName": "Row",
+                        "rmType": "CLUSTER",
+                        "nodeId": "at0002",
+                        "aqlPath": "/content[x]/data[at0099]/rows[at0002]",
+                        "children": [],
+                    }
+                ],
+            }
+        )
+        flat = {**FLAT, "vital_signs/tbl/row:0|x": 1, "vital_signs/tbl/row:1|x": 2}
+        comp = flat_to_canonical(flat, wt).composition
+        table = comp["content"][-1]["data"]
+        assert [r["archetype_node_id"] for r in table["rows"]] == ["at0002", "at0002"]
+
+    def test_omitted_event_segment(self) -> None:
+        flat = {k.replace("/any_event", ""): v for k, v in FLAT.items()}
+        result = flat_to_canonical(flat, WEB_TEMPLATE)
+        assert result.warnings == []
+        events = result.composition["content"][0]["data"]["events"]
+        assert len(events) == 1 and events[0]["archetype_node_id"] == "at0006"
+        assert events[0]["data"]["items"][0]["value"]["magnitude"] == 120
+
+    def test_large_integers_keep_precision(self) -> None:
+        flat = {"c/e/x|magnitude": "9007199254740993", "c/e/x|unit": "u"}
+        value = flat_to_canonical(flat).composition["content"][0]["data"]["items"][0]["value"]
+        assert value["magnitude"] == 9007199254740993
+
+    def test_setting_labels(self) -> None:
+        flat = {**FLAT, "ctx/setting": "nursing home care"}
+        comp = flat_to_canonical(flat, WEB_TEMPLATE).composition
+        assert comp["context"]["setting"]["defining_code"]["code_string"] == "237"
+        flat = {**FLAT, "ctx/setting": "dental care"}
+        comp = flat_to_canonical(flat, WEB_TEMPLATE).composition
+        assert comp["context"]["setting"]["defining_code"]["code_string"] == "236"
+
+    def test_unknown_setting_warns(self) -> None:
+        result = flat_to_canonical({**FLAT, "ctx/setting": "moon base"}, WEB_TEMPLATE)
+        assert any("moon base" in w for w in result.warnings)
+
+    def test_ctx_fills_incomplete_explicit_nodes(self) -> None:
+        flat = {k: v for k, v in FLAT.items() if "language|code" not in k}
+        flat["ctx/language"] = "en"
+        comp = flat_to_canonical(flat, WEB_TEMPLATE).composition
+        assert comp["language"]["code_string"] == "en"
+
+    def test_complete_explicit_value_beats_ctx(self) -> None:
+        comp = flat_to_canonical({**FLAT, "ctx/language": "de"}, WEB_TEMPLATE).composition
+        assert comp["language"]["code_string"] == "en"
+
+    def test_composer_identifiers_are_gathered(self) -> None:
+        flat = {
+            **{k: v for k, v in FLAT.items() if "composer" not in k},
+            "ctx/composer_name": "Dr. Lee",
+            "vital_signs/composer:0|id": "A",
+            "vital_signs/composer:1|id": "B",
+        }
+        for wt in (WEB_TEMPLATE, None):
+            composer = flat_to_canonical(flat, wt).composition["composer"]
+            assert composer["name"] == "Dr. Lee"
+            assert [i["id"] for i in composer["identifiers"]] == ["A", "B"]
+            assert "external_ref" not in composer
+
+    def test_composer_with_scheme_is_an_external_ref(self) -> None:
+        flat = {
+            "c/composer|id": "42",
+            "c/composer|id_scheme": "HR",
+            "c/composer|id_namespace": "ns",
+        }
+        composer = flat_to_canonical(flat).composition["composer"]
+        assert composer["external_ref"]["id"]["scheme"] == "HR"
+
+    def test_occurrence_order_ignores_key_order(self) -> None:
+        flat = {
+            "c/obs/any_event:1/v|magnitude": 2,
+            "c/obs/any_event:0/v|magnitude": 1,
+        }
+        events = flat_to_canonical(flat).composition["content"][0]["data"]["events"]
+        assert [e["data"]["items"][0]["value"]["magnitude"] for e in events] == [1, 2]
