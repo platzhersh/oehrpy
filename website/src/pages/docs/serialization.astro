@@ -33,4 +33,13 @@ builder.set_quantity(<span class="string">"vital_signs_observations/vital_signs/
 builder.set_text(<span class="string">"vital_signs_observations/vital_signs/notes"</span>, <span class="string">"Patient stable"</span>)
 
 flat_data = builder.build()</code></pre>
+
+  <h3 id="flat-to-canonical">FLAT to Canonical</h3>
+  <p>Rebuild a canonical composition from FLAT. With the template's Web Template the result is exact; without one, RM types are guessed from the key names and <code>|suffixes</code> (no <code>archetype_node_id</code>s, not valid for a CDR). The <a href="/converter.html">converter</a> runs this same function in your browser.</p>
+  <pre><code><span class="keyword">from</span> oehrpy.serialization <span class="keyword">import</span> flat_to_canonical
+
+result = flat_to_canonical(flat_data, web_template)  <span class="comment"># web_template=None for a best-effort guess</span>
+composition = result.composition   <span class="comment"># canonical JSON as a dict</span>
+<span class="keyword">for</span> warning <span class="keyword">in</span> result.warnings:   <span class="comment"># e.g. FLAT paths that did not match the template</span>
+    print(warning)</code></pre>
 </DocsLayout>

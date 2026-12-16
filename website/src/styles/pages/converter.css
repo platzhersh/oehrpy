@@ -385,7 +385,8 @@ header nav a.active {
   min-height: 400px;
 }
 
-#input-editor {
+#input-editor,
+#template-editor {
   width: 100%;
   height: 100%;
   min-height: 0;
@@ -401,15 +402,18 @@ header nav a.active {
   tab-size: 2;
 }
 
-#input-editor::placeholder {
+#input-editor::placeholder,
+#template-editor::placeholder {
   color: var(--text-dim);
 }
 
-#input-editor:focus-visible {
+#input-editor:focus-visible,
+#template-editor:focus-visible {
   box-shadow: inset 0 0 0 2px var(--accent);
 }
 
-#input-editor.has-error {
+#input-editor.has-error,
+#template-editor.has-error {
   border-right: 3px solid var(--red);
 }
 
@@ -540,3 +544,6 @@ footer .sep { color: var(--border); }
     font-size: 12px;
   }
 }
+
+/* Web Template panel (FLAT -> Canonical) */
+.panel.hidden { display: none; }

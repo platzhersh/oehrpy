@@ -10,8 +10,8 @@
     "url": "https://github.com/platzhersh/oehrpy"
   },
   "scripts": {
-    "dev": "astro dev",
-    "build": "astro check && astro build",
+    "dev": "node scripts/sync-python.mjs && astro dev",
+    "build": "node scripts/sync-python.mjs && astro check && astro build",
     "preview": "astro preview",
     "check": "astro check"
   },
