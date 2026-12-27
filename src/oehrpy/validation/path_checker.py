@@ -264,7 +264,7 @@ def _fits_siblings(path: str, keys: list[str], parsed: ParsedWebTemplate) -> lis
     only when it is the single sibling that qualifies and there are suffixes to
     go by.
     """
-    base, pipe, suffix = path.partition("|")
+    base = path.partition("|")[0]
     parent, slash, segment = base.rpartition("/")
     node = parsed.get_node(_strip_indices(parent))
     if not slash or node is None:
@@ -273,11 +273,14 @@ def _fits_siblings(path: str, keys: list[str], parsed: ParsedWebTemplate) -> lis
     if any(child.id == segment for child in node.children):
         return []
 
-    used_suffixes = {
-        "|" + key.partition("|")[2]
+    # Every ending the composition writes under the unknown node ("" for a bare
+    # key). All of its keys are judged by the same set, so they get one answer.
+    endings = {
+        "".join(key.partition("|")[1:])
         for key in keys
-        if "|" in key and _strip_indices(key.partition("|")[0]) == _strip_indices(base)
+        if _strip_indices(key.partition("|")[0]) == _strip_indices(base)
     }
+    used_suffixes = endings - {""}
     present = {_strip_last_index(key) for key in keys}
 
     fitting = [
@@ -285,7 +288,10 @@ def _fits_siblings(path: str, keys: list[str], parsed: ParsedWebTemplate) -> lis
         for child in node.children
         if child.is_leaf
         and used_suffixes <= set(VALID_SUFFIXES.get(child.rm_type) or [])
-        and (child.is_multi_occurrence or f"{parent}/{child.id}{pipe}{suffix}" not in present)
+        and (
+            child.is_multi_occurrence
+            or not any(f"{parent}/{child.id}{ending}" in present for ending in endings)
+        )
     ]
     similar = suggest_segment(segment, fitting)
     if similar:
