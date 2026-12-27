@@ -1,5 +1,6 @@
 ---
 import Layout from "../layouts/Layout.astro";
+import SiteFooter from "../components/SiteFooter.astro";
 import SiteHeader from "../components/SiteHeader.astro";
 import "../styles/pages/brand-kit.css";
 ---
@@ -592,10 +593,7 @@ import "../styles/pages/brand-kit.css";
 
   </main>
 
-  <footer>
-    <p>oehrpy &mdash; <a href="https://github.com/platzhersh/oehrpy" target="_blank" rel="noopener noreferrer">GitHub</a> &middot; <a href="/docs.html">Docs</a> &middot; Apache 2.0 License</p>
-    <p>See also: <a href="https://openehr-explorer.dev/" target="_blank" rel="noopener noreferrer">openEHR Explorer</a> &middot; <a href="https://github.com/platzhersh/open-cis" target="_blank" rel="noopener noreferrer">Open CIS</a></p>
-  </footer>
+  <SiteFooter />
 
   <script is:inline>
     // Motion.dev-inspired easing curves

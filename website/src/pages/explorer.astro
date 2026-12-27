@@ -1,5 +1,6 @@
 ---
 import Layout from "../layouts/Layout.astro";
+import SiteFooter from "../components/SiteFooter.astro";
 import SiteHeader from "../components/SiteHeader.astro";
 import ToolTitle from "../components/ToolTitle.astro";
 import ToolAbout from "../components/ToolAbout.astro";
@@ -28,7 +29,6 @@ import "../styles/pages/explorer.css";
       <button class="mode-btn active" id="btn-mode-wt" onclick="setInputMode('wt')">Web Template JSON</button>
       <button class="mode-btn" id="btn-mode-opt" onclick="setInputMode('opt')" disabled title="OPT XML provides metadata only (no FLAT paths). Use Web Template JSON for FLAT paths (ADR-0005)." style="opacity:0.5;cursor:not-allowed;">OPT XML (metadata only)</button>
     </div>
-    <span class="mode-desc" id="mode-desc">Paste a Web Template JSON to explore its structure</span>
   </div>
 
   <!-- Platform bar -->
@@ -48,6 +48,10 @@ import "../styles/pages/explorer.css";
       <span id="status-text">Waiting for input</span>
     </div>
     <span class="stats-text" id="stats-text"></span>
+    <span class="engine-status" id="engine-status">
+      <span class="engine-dot js" id="engine-dot"></span>
+      <span id="engine-label">JS engine</span>
+    </span>
     <button class="load-example-btn" onclick="loadExample()">Load example</button>
   </div>
 
@@ -71,11 +75,8 @@ and constraints.' spellcheck="false"></textarea>
   <!-- Stats bar -->
   <div class="stats-bar" id="stats-bar">
     <div class="stat"><span class="detail-label">Template:</span> <span class="stat-value" id="stat-template">-</span></div>
-    <span class="stat-sep">&middot;</span>
     <div class="stat"><span class="stat-value" id="stat-nodes">0</span> nodes</div>
-    <span class="stat-sep">&middot;</span>
     <div class="stat"><span class="stat-value" id="stat-archetypes">0</span> archetypes</div>
-    <span class="stat-sep">&middot;</span>
     <div class="stat"><span class="stat-value" id="stat-required">0</span> required</div>
   </div>
 
@@ -115,22 +116,6 @@ and constraints.' spellcheck="false"></textarea>
     <div class="path-list-body" id="path-list-body"></div>
   </div>
 
-  <footer>
-    <span>Built with Python and openEHR</span>
-    <span class="sep">|</span>
-    <a href="https://github.com/platzhersh/oehrpy">GitHub</a>
-    <span class="sep">|</span>
-    <a href="/docs.html">Docs</a>
-    <span class="sep">|</span>
-    <a href="https://openehr-explorer.dev/" target="_blank" rel="noopener noreferrer">openEHR Explorer</a>
-    <span class="sep">|</span>
-    <a href="https://github.com/platzhersh/open-cis" target="_blank" rel="noopener noreferrer">Open CIS</a>
-    <span class="sep">|</span>
-    <span class="engine-status" id="engine-status">
-      <span class="engine-dot js" id="engine-dot"></span>
-      <span id="engine-label">JS engine</span>
-    </span>
-  </footer>
 </div>
 
 <ToolAbout>
@@ -154,6 +139,8 @@ and constraints.' spellcheck="false"></textarea>
     <h3>Is my template uploaded anywhere?</h3>
     <p>No. Parsing happens entirely in your browser.</p>
 </ToolAbout>
+
+<SiteFooter />
 
 <div class="toast" id="toast"></div>
 
@@ -201,9 +188,6 @@ function setInputMode(mode) {
   currentInputMode = mode;
   document.getElementById('btn-mode-wt').classList.toggle('active', mode === 'wt');
   document.getElementById('btn-mode-opt').classList.toggle('active', mode === 'opt');
-  document.getElementById('mode-desc').textContent = mode === 'wt'
-    ? 'Paste a Web Template JSON to explore its structure'
-    : 'Paste an OPT 1.4 XML to explore its structure (requires Python)';
   document.getElementById('input-title').textContent = mode === 'wt' ? 'Web Template JSON' : 'OPT Template (XML)';
   var ta = document.getElementById('template-input');
   ta.placeholder = mode === 'wt'
@@ -341,7 +325,7 @@ function explore() {
   document.getElementById('detail-content').style.display = 'none';
   document.getElementById('detail-empty').style.display = 'block';
 
-  showStatus('valid', stats.nodes + ' nodes · ' + stats.archetypes + ' archetypes · ' + stats.required + ' required');
+  showStatus('valid', stats.nodes + ' nodes, ' + stats.archetypes + ' archetypes, ' + stats.required + ' required');
   document.getElementById('stats-text').textContent = allPaths.length + ' FLAT paths';
 }
 

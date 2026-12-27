@@ -1,5 +1,6 @@
 ---
 import Layout from "../layouts/Layout.astro";
+import SiteFooter from "../components/SiteFooter.astro";
 import SiteHeader from "../components/SiteHeader.astro";
 import ToolTitle from "../components/ToolTitle.astro";
 import ToolAbout from "../components/ToolAbout.astro";
@@ -37,11 +38,10 @@ import "../styles/pages/converter.css";
   <!-- Platform bar -->
   <div class="platform-bar">
     <span class="platform-label">Platform</span>
-    <div class="platform-toggle">
-      <button class="platform-btn active" id="plat-ehrbase" onclick="setPlatform('ehrbase')">EHRBase 2.x</button>
-      <button class="platform-btn" id="plat-better" onclick="setPlatform('better')">Better</button>
+    <div class="platform-toggle" id="platform-toggle">
+      <button class="platform-btn active" id="plat-ehrbase" title="No :0 index on single-occurrence nodes" onclick="setPlatform('ehrbase')">EHRBase 2.x</button>
+      <button class="platform-btn" id="plat-better" title=":0 index on all multi-valued nodes" onclick="setPlatform('better')">Better</button>
     </div>
-    <span class="platform-hint" id="platform-hint">No :0 index on single-occurrence nodes</span>
     <button class="toolbar-btn" onclick="loadExample()">Load Example</button>
     <button class="toolbar-btn" onclick="clearAll()">Clear</button>
     <button class="toolbar-btn" onclick="swapPanels()">Swap &#8644;</button>
@@ -97,22 +97,6 @@ import "../styles/pages/converter.css";
     <span class="stats" id="stats"></span>
   </div>
 
-  <!-- Footer -->
-  <footer>
-    <span>Built with JavaScript and openEHR</span>
-    <span class="sep">|</span>
-    <a href="https://github.com/platzhersh/oehrpy">GitHub</a>
-    <span class="sep">|</span>
-    <a href="/docs.html">Docs</a>
-    <span class="sep">|</span>
-    <a href="https://openehr-explorer.dev/" target="_blank" rel="noopener noreferrer">openEHR Explorer</a>
-    <span class="sep">|</span>
-    <a href="https://github.com/platzhersh/open-cis" target="_blank" rel="noopener noreferrer">Open CIS</a>
-    <span class="sep">|</span>
-    <a href="/brand-kit.html">Brand Kit</a>
-    <span class="sep">|</span>
-    <span>100% client-side</span>
-  </footer>
 
 </div>
 
@@ -141,6 +125,8 @@ import "../styles/pages/converter.css";
     <h3>Is my data uploaded anywhere?</h3>
     <p>No. The conversion runs entirely in your browser.</p>
 </ToolAbout>
+
+<SiteFooter />
 
 <script is:inline src="/code-editor.js"></script>
 <script is:inline>
@@ -318,9 +304,9 @@ function setMode(mode) {
   document.getElementById('mode-tocanon').classList.toggle('active', mode === 'tocanon');
   document.getElementById('template-panel').classList.toggle('hidden', mode !== 'tocanon');
   if (mode === 'tocanon') ensurePython();
-  document.getElementById('platform-hint').textContent = mode === 'tocanon'
+  document.getElementById('platform-toggle').title = mode === 'tocanon'
     ? 'Platform ignored: ctx/* keys and optional :0 indexes are both accepted'
-    : (currentPlatform === 'ehrbase' ? 'No :0 index on single-occurrence nodes' : ':0 index on all multi-valued nodes');
+    : '';
 
   const inputBadge = document.getElementById('input-format-badge');
   const outputBadge = document.getElementById('output-format-badge');
@@ -347,15 +333,6 @@ function setPlatform(platform) {
   currentPlatform = platform;
   document.getElementById('plat-ehrbase').classList.toggle('active', platform === 'ehrbase');
   document.getElementById('plat-better').classList.toggle('active', platform === 'better');
-
-  const hint = document.getElementById('platform-hint');
-  if (currentMode === 'tocanon') {
-    // hint text is mode-specific; leave as is
-  } else if (platform === 'ehrbase') {
-    hint.textContent = 'No :0 index on single-occurrence nodes';
-  } else {
-    hint.textContent = ':0 index on all multi-valued nodes';
-  }
 
   convert();
 }
@@ -1496,7 +1473,7 @@ function convert() {
       return;
     }
     const n = Object.keys(parsed).length;
-    stats.textContent = n + ' FLAT path' + (n !== 1 ? 's' : '') + ' converted' + (wt ? ' via Web Template' : '') + ' \u00b7 ' + engine;
+    stats.textContent = n + ' FLAT path' + (n !== 1 ? 's' : '') + ' converted' + (wt ? ' via Web Template' : '') + ', ' + engine;
   } else {
     // FLAT -> Tree
     // Check for nested values
