@@ -686,6 +686,16 @@ class TestRenamedNodeWithoutOriginalName:
         )
         assert suggestions == {"statu|code": f"{self.BASE}/status|code"}
 
+    def test_all_keys_of_one_node_get_the_same_sibling(self) -> None:
+        """'status' is taken by one of the two endings, so it fits neither key."""
+        suggestions = self._validate(
+            {"status|value": "active", "statu|value": "Penicillin", "statu|code": "372687004"},
+            ("causative_agent", "status", "comment"),
+        )
+        assert suggestions == {
+            f"statu|{s}": f"{self.BASE}/causative_agent|{s}" for s in ("value", "code")
+        }
+
     def test_suffix_rules_out_the_similar_name(self) -> None:
         """'comment' is closest by name but takes no |magnitude."""
         suggestions = self._validate({"commen|magnitude": "37"}, ("comment", "temperature"))
