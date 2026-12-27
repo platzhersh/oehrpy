@@ -237,6 +237,10 @@ h1 {
   border-color: #3b82f6;
   box-shadow: 0 8px 24px rgba(59, 130, 246, 0.15);
 }
+.feature-icon {
+  font-size: 2.5rem;
+  margin-bottom: 20px;
+}
 .feature-card h3 {
   font-size: 1.4rem;
   margin-bottom: 12px;
