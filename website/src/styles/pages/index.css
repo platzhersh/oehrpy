@@ -62,7 +62,6 @@ nav a:hover {
   transition: color 0.2s;
 }
 .nav-dropdown-btn:hover { color: #f3f4f6; }
-.dropdown-arrow { font-size: 10px; }
 .nav-dropdown-menu {
   display: none;
   position: absolute;
