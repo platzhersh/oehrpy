@@ -90,7 +90,6 @@ nav a:hover, nav a.active {
   transition: color 0.2s;
 }
 .nav-dropdown-btn:hover { color: var(--text); }
-.dropdown-arrow { font-size: 10px; }
 .nav-dropdown-menu {
   display: none;
   position: absolute;

@@ -91,7 +91,6 @@ header nav a.active {
 .nav-dropdown-btn { background: none; border: none; color: var(--text-muted); font-family: var(--sans); font-size: 15px; cursor: pointer; display: flex; align-items: center; gap: 4px; transition: color 0.2s; }
 .nav-dropdown-btn:hover { color: var(--text); }
 .nav-dropdown-btn.active { color: var(--text); }
-.dropdown-arrow { font-size: 10px; }
 .nav-dropdown-menu { display: none; position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: 8px; background: var(--surface); border: 1px solid var(--border-bright); border-radius: 8px; padding: 6px 0; min-width: 160px; box-shadow: 0 8px 24px rgba(0,0,0,0.3); z-index: 200; }
 .nav-dropdown.is-open .nav-dropdown-menu { display: block; }
 .nav-dropdown-menu a:focus { background: var(--surface2); color: var(--text); outline: none; }
