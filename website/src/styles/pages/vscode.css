@@ -216,6 +216,9 @@ nav a:hover, nav a.active {
 }
 
 /* Commands Table */
+.table-scroll {
+  overflow-x: auto;
+}
 .commands-table {
   width: 100%;
   border-collapse: collapse;

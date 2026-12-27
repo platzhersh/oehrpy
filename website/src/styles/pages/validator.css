@@ -833,9 +833,9 @@ footer .sep { color: var(--border); }
     padding: 10px 16px;
     gap: 8px;
   }
+  .mode-desc,
   .platform-hint {
-    flex-basis: 100%;
-    order: 3;
+    display: none;
   }
   .load-example-btn {
     margin-left: auto;
@@ -860,9 +860,6 @@ footer .sep { color: var(--border); }
   .platform-btn {
     font-size: 11px;
     padding: 4px 10px;
-  }
-  .platform-hint {
-    font-size: 10px;
   }
 }
 

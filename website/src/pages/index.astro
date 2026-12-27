@@ -51,8 +51,9 @@ const jsonLd = [
 
   <!-- Hero Section -->
   <section class="hero">
+    <div class="hero-intro">
     <div class="logo-container">
-      <svg id="hero-logo" viewBox="0 0 200 220" width="200" xmlns="http://www.w3.org/2000/svg" role="button" tabindex="0" aria-label="oehrpy logo — click to replay animation">
+      <svg id="hero-logo" viewBox="0 0 200 220" width="96" xmlns="http://www.w3.org/2000/svg" role="button" tabindex="0" aria-label="oehrpy logo — click to replay animation">
         <defs>
           <linearGradient id="hero-blue" x1="0%" y1="0%" x2="100%" y2="100%">
             <stop offset="0%" style="stop-color:#60a5fa"/>
@@ -79,7 +80,7 @@ const jsonLd = [
     <h1>Python openEHR SDK</h1>
     <p class="tagline">Build modern healthcare applications with the power of openEHR</p>
     <div class="cta-buttons">
-      <a href="#quickstart" class="btn btn-primary">Get Started</a>
+      <a href="/docs.html" class="btn btn-primary">Read the docs</a>
       <a href="https://github.com/platzhersh/oehrpy" class="btn btn-secondary" target="_blank" rel="noopener noreferrer">View on GitHub</a>
     </div>
     <div class="hero-badges">
@@ -87,49 +88,8 @@ const jsonLd = [
       <a href="https://pepy.tech/projects/oehrpy" target="_blank" rel="noopener noreferrer"><img src="https://static.pepy.tech/badge/oehrpy" alt="Total PyPI downloads" height="20" loading="lazy"></a>
       <a href={GITHUB_URL} target="_blank" rel="noopener noreferrer"><img src="https://img.shields.io/github/stars/platzhersh/oehrpy?style=social" alt="GitHub stars" height="20" loading="lazy"></a>
     </div>
-  </section>
-
-  <!-- Features Section -->
-  <section class="features" id="features">
-    <h2 class="section-title">Why oehrpy?</h2>
-    <div class="features-grid">
-      <div class="feature-card">
-        <div class="feature-icon">🐍</div>
-        <h3>Pythonic API</h3>
-        <p>Intuitive, idiomatic Python interfaces that feel natural to work with. Type hints, async support, and modern Python best practices throughout.</p>
-      </div>
-      <div class="feature-card">
-        <div class="feature-icon">🏥</div>
-        <h3>openEHR Native</h3>
-        <p>Full support for openEHR archetypes, templates (OPT), and compositions. Pre-built type-safe builders with FLAT paths sourced from Web Templates.</p>
-      </div>
-      <div class="feature-card">
-        <div class="feature-icon">⚡</div>
-        <h3>High Performance</h3>
-        <p>Optimized for speed with minimal overhead. Built to handle real-world healthcare workloads efficiently.</p>
-      </div>
-      <div class="feature-card">
-        <div class="feature-icon">🔒</div>
-        <h3>Type Safe</h3>
-        <p>Comprehensive type hints and runtime validation ensure your healthcare data remains consistent and reliable.</p>
-      </div>
-      <div class="feature-card">
-        <div class="feature-icon">📄</div>
-        <h3>OPT Parser</h3>
-        <p>Parse OPT 1.4 XML files to extract template metadata. Use Web Templates from the CDR for FLAT path derivation.</p>
-      </div>
-      <div class="feature-card">
-        <div class="feature-icon">&#9989;</div>
-        <h3>Validators</h3>
-        <p>Validate FLAT compositions against Web Templates and OPT files against the RM specification. Catch errors before they hit your CDR, with "did you mean?" suggestions and actionable fix recommendations.</p>
-      </div>
     </div>
-  </section>
-
-  <!-- Code Example Section -->
-  <section class="code-section" id="quickstart">
-    <h2 class="section-title">Quick Start</h2>
-    <div class="code-container">
+    <div class="code-container" id="quickstart">
       <div class="code-header">
         <div class="code-dot dot-red"></div>
         <div class="code-dot dot-yellow"></div>
@@ -151,11 +111,49 @@ flat_data = builder.<span class="code-function">build</span>()
     </div>
   </section>
 
+  <!-- Features Section -->
+  <section class="features" id="features">
+    <h2 class="section-title">Why oehrpy?</h2>
+    <div class="features-grid">
+      <div class="feature-card">
+        <h3>Pythonic API</h3>
+        <p>Intuitive, idiomatic Python interfaces that feel natural to work with. Type hints, async support, and modern Python best practices throughout.</p>
+      </div>
+      <div class="feature-card">
+        <h3>openEHR Native</h3>
+        <p>Full support for openEHR archetypes, templates (OPT), and compositions. Pre-built type-safe builders with FLAT paths sourced from Web Templates.</p>
+      </div>
+      <div class="feature-card">
+        <h3>Type Safe</h3>
+        <p>Comprehensive type hints and runtime validation ensure your healthcare data remains consistent and reliable.</p>
+      </div>
+      <div class="feature-card">
+        <h3>OPT Parser</h3>
+        <p>Parse OPT 1.4 XML files to extract template metadata. Use Web Templates from the CDR for FLAT path derivation.</p>
+      </div>
+      <div class="feature-card">
+        <h3>Validators</h3>
+        <p>Validate FLAT compositions against Web Templates and OPT files against the RM specification. Catch errors before they hit your CDR, with "did you mean?" suggestions and actionable fix recommendations.</p>
+      </div>
+    </div>
+  </section>
+
   <!-- Footer -->
   <footer>
-    <p>Built with Python and openEHR | <a href="https://github.com/platzhersh/oehrpy" target="_blank" rel="noopener noreferrer">GitHub</a> | <a href="/docs.html">Docs</a> | <a href="/brand-kit.html">Brand Kit</a></p>
-    <p style="margin-top: 10px; font-size: 14px;">oehrpy is open source software &middot; See also: <a href="https://openehr-explorer.dev/" target="_blank" rel="noopener noreferrer">openEHR Explorer</a> &middot; <a href="https://github.com/platzhersh/open-cis" target="_blank" rel="noopener noreferrer">Open CIS</a></p>
-    <p style="margin-top: 10px; font-size: 14px;">&copy; <span id="copyright-year">{currentYear}</span> <a href="https://www.platzh1rsch.ch/" target="_blank" rel="noopener noreferrer">platzh1rsch</a> &middot; Not affiliated with openEHR International</p>
+    <p class="footer-row">
+      <span>oehrpy is open source software built with Python and openEHR.</span>
+    </p>
+    <p class="footer-row">
+      <a href="https://github.com/platzhersh/oehrpy" target="_blank" rel="noopener noreferrer">GitHub</a>
+      <a href="/docs.html">Docs</a>
+      <a href="/brand-kit.html">Brand Kit</a>
+      <a href="https://openehr-explorer.dev/" target="_blank" rel="noopener noreferrer">openEHR Explorer</a>
+      <a href="https://github.com/platzhersh/open-cis" target="_blank" rel="noopener noreferrer">Open CIS</a>
+    </p>
+    <p class="footer-row">
+      <span>&copy; <span id="copyright-year">{currentYear}</span> <a href="https://www.platzh1rsch.ch/" target="_blank" rel="noopener noreferrer">platzh1rsch</a></span>
+      <span>Not affiliated with openEHR International</span>
+    </p>
   </footer>
 
   <script is:inline>
