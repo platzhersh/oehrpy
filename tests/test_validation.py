@@ -647,6 +647,51 @@ class TestEndToEnd:
         assert result.checked_path_count > 0
 
 
+class TestRenamedNodeWithoutOriginalName:
+    """Web Templates usually don't say what a renamed node used to be called."""
+
+    BASE = "adverse_reaction_list/adverse_reaction"
+
+    def _validate(self, fields: dict[str, str], siblings: tuple[str, ...]) -> dict[str, str | None]:
+        wt = _make_web_template()
+        for child in wt["tree"]["children"]:
+            if child["id"] == "adverse_reaction":
+                child["children"] = [c for c in child["children"] if c["id"] in siblings]
+        flat = {k: v for k, v in _make_valid_flat().items() if "/causative_agent|" not in k}
+        flat.update({f"{self.BASE}/{k}": v for k, v in fields.items()})
+        result = FlatValidator.from_web_template(wt, platform="ehrbase").validate(flat)
+        return {e.path.removeprefix(f"{self.BASE}/"): e.suggestion for e in result.errors}
+
+    def test_suggests_the_free_sibling_that_takes_the_same_suffixes(self) -> None:
+        """'status' is already set and 'comment' takes no |code, so neither fits."""
+        suggestions = self._validate(
+            {
+                "substance|value": "Penicillin",
+                "substance|code": "372687004",
+                "substance|terminology": "SNOMED-CT",
+                "status|value": "active",
+                "status|code": "at0065",
+                "status|terminology": "local",
+            },
+            ("causative_agent", "status", "comment"),
+        )
+        assert suggestions == {
+            f"substance|{s}": f"{self.BASE}/causative_agent|{s}"
+            for s in ("value", "code", "terminology")
+        }
+
+    def test_typo_still_goes_to_the_similar_name(self) -> None:
+        suggestions = self._validate(
+            {"statu|code": "at0065"}, ("causative_agent", "status", "comment")
+        )
+        assert suggestions == {"statu|code": f"{self.BASE}/status|code"}
+
+    def test_suffix_rules_out_the_similar_name(self) -> None:
+        """'comment' is closest by name but takes no |magnitude."""
+        suggestions = self._validate({"commen|magnitude": "37"}, ("comment", "temperature"))
+        assert suggestions == {"commen|magnitude": f"{self.BASE}/temperature|magnitude"}
+
+
 # ─── FLAT style option (OEH-143) ────────────────────────────────────
 
 

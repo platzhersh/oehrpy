@@ -1,5 +1,6 @@
 ---
 import Layout from "../layouts/Layout.astro";
+import GithubIcon from "../components/GithubIcon.astro";
 import SiteHeader from "../components/SiteHeader.astro";
 import "../styles/pages/vscode.css";
 import extensionPkg from "../../../vscode-extension/package.json";
@@ -45,8 +46,8 @@ import { AUTHOR } from "../utils/site";
     <!-- Install -->
     <div class="section">
       <a class="install-btn" href="https://github.com/platzhersh/oehrpy/tree/main/vscode-extension" target="_blank" rel="noopener noreferrer">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
-        Get the Extension
+        <GithubIcon />
+        View the source on GitHub
       </a>
       <p class="install-alt">Or build and install manually from <code>vscode-extension/</code>: <code>npm ci &amp;&amp; npm run compile &amp;&amp; npx vsce package &amp;&amp; code --install-extension oehrpy-validator-{extensionPkg.version}.vsix</code></p>
     </div>
@@ -140,32 +141,34 @@ import { AUTHOR } from "../utils/site";
     <!-- Commands -->
     <div class="section">
       <h2 class="section-title">Commands</h2>
-      <table class="commands-table">
-        <thead>
-          <tr>
-            <th>Command</th>
-            <th>Keybinding</th>
-            <th>Description</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td><code>oehrpy: Validate FLAT Composition</code></td>
-            <td><kbd>Ctrl+Shift+F10</kbd></td>
-            <td>Validate the active JSON file</td>
-          </tr>
-          <tr>
-            <td><code>oehrpy: Select Web Template</code></td>
-            <td>&mdash;</td>
-            <td>Pick a Web Template for the current file</td>
-          </tr>
-          <tr>
-            <td><code>oehrpy: Show Valid Paths</code></td>
-            <td>&mdash;</td>
-            <td>List all valid FLAT paths in the output panel</td>
-          </tr>
-        </tbody>
-      </table>
+      <div class="table-scroll">
+        <table class="commands-table">
+          <thead>
+            <tr>
+              <th>Command</th>
+              <th>Keybinding</th>
+              <th>Description</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>oehrpy: Validate FLAT Composition</code></td>
+              <td><kbd>Ctrl+Shift+F10</kbd></td>
+              <td>Validate the active JSON file</td>
+            </tr>
+            <tr>
+              <td><code>oehrpy: Select Web Template</code></td>
+              <td>&mdash;</td>
+              <td>Pick a Web Template for the current file</td>
+            </tr>
+            <tr>
+              <td><code>oehrpy: Show Valid Paths</code></td>
+              <td>&mdash;</td>
+              <td>List all valid FLAT paths in the output panel</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </div>
 
     <!-- Web Template Resolution -->

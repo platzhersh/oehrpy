@@ -253,6 +253,52 @@ def _check_suffix_issue(
     return None
 
 
+def _fits_siblings(path: str, keys: list[str], parsed: ParsedWebTemplate) -> list[str]:
+    """Rank the siblings that the unknown last segment of *path* could stand for.
+
+    A renamed node often shares no letters with its old name, so string
+    similarity alone picks the wrong sibling. A sibling only qualifies if it
+    is a data value that accepts every suffix the composition uses under the
+    unknown segment, and if moving *path* to it would not overwrite a key that
+    is already there. Similar names come first. A dissimilar one is returned
+    only when it is the single sibling that qualifies and there are suffixes to
+    go by.
+    """
+    base, pipe, suffix = path.partition("|")
+    parent, slash, segment = base.rpartition("/")
+    node = parsed.get_node(_strip_indices(parent))
+    if not slash or node is None:
+        return []
+    segment = _strip_indices(segment)
+    if any(child.id == segment for child in node.children):
+        return []
+
+    used_suffixes = {
+        "|" + key.partition("|")[2]
+        for key in keys
+        if "|" in key and _strip_indices(key.partition("|")[0]) == _strip_indices(base)
+    }
+    present = {_strip_last_index(key) for key in keys}
+
+    fitting = [
+        child.id
+        for child in node.children
+        if child.is_leaf
+        and used_suffixes <= set(VALID_SUFFIXES.get(child.rm_type) or [])
+        and (child.is_multi_occurrence or f"{parent}/{child.id}{pipe}{suffix}" not in present)
+    ]
+    similar = suggest_segment(segment, fitting)
+    if similar:
+        return similar
+    return fitting if used_suffixes and len(fitting) == 1 else []
+
+
+def _strip_last_index(path: str) -> str:
+    """Remove the :N of the last node segment, keeping the parents' indices."""
+    base, pipe, suffix = path.partition("|")
+    return re.sub(r":\d+$", "", base) + pipe + suffix
+
+
 def _check_renamed_segment(
     path: str,
     parsed: ParsedWebTemplate,
@@ -434,7 +480,9 @@ def validate_composition(
                 parent_path = "/".join(segments[:-1])
                 valid_children = parsed.get_children_ids(parent_path)
                 if valid_children:
-                    seg_suggestions = suggest_segment(segments[-1], valid_children)
+                    seg_suggestions = _fits_siblings(
+                        path, list(flat_composition), parsed
+                    ) or suggest_segment(segments[-1], valid_children)
                     if seg_suggestions:
                         suggestions = [
                             "/".join(segments[:-1]) + "/" + s + suffix_part for s in seg_suggestions

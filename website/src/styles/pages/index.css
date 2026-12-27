@@ -106,12 +106,19 @@ nav a:hover {
 /* Hero Section */
 .hero {
   max-width: 1200px;
-  margin: 80px auto;
+  margin: 48px auto;
   padding: 0 40px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: 48px;
+  align-items: center;
   text-align: center;
 }
+.hero .code-container {
+  text-align: left;
+}
 .logo-container {
-  margin-bottom: 40px;
+  margin-bottom: 16px;
   display: flex;
   justify-content: center;
 }
@@ -139,7 +146,7 @@ nav a:hover {
   transform-origin: 100px 100px;
 }
 h1 {
-  font-size: 4rem;
+  font-size: 3rem;
   font-weight: 600;
   margin-bottom: 20px;
   background: linear-gradient(135deg, #60a5fa 0%, #3b82f6 50%, #f97316 100%);
@@ -231,10 +238,6 @@ h1 {
   border-color: #3b82f6;
   box-shadow: 0 8px 24px rgba(59, 130, 246, 0.15);
 }
-.feature-icon {
-  font-size: 2.5rem;
-  margin-bottom: 20px;
-}
 .feature-card h3 {
   font-size: 1.4rem;
   margin-bottom: 12px;
@@ -246,17 +249,11 @@ h1 {
 }
 
 /* Code Example Section */
-.code-section {
-  max-width: 900px;
-  margin: 120px auto;
-  padding: 0 40px;
-}
 .code-container {
   background: #0a0a14;
   border-radius: 12px;
   padding: 30px;
   border: 1px solid #2d2d4d;
-  margin-top: 30px;
 }
 .code-header {
   display: flex;
@@ -300,11 +297,26 @@ footer a {
   color: #3b82f6;
   text-decoration: none;
 }
+.footer-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 20px;
+  margin-top: 10px;
+  font-size: 14px;
+}
 footer a:hover {
   text-decoration: underline;
 }
 
 /* Responsive */
+@media (max-width: 999px) {
+  .hero {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 32px;
+  }
+}
+
 @media (max-width: 768px) {
   h1 {
     font-size: 2.5rem;
@@ -313,7 +325,7 @@ footer a:hover {
     font-size: 1.2rem;
   }
   .hero {
-    margin: 40px auto;
+    margin: 24px auto;
     padding: 0 20px;
   }
   .features {
@@ -322,10 +334,6 @@ footer a:hover {
   }
   .features-grid {
     grid-template-columns: 1fr;
-  }
-  .code-section {
-    padding: 0 20px;
-    margin: 60px auto;
   }
   .code-container {
     padding: 20px;
@@ -358,14 +366,8 @@ footer a:hover {
   .feature-card {
     padding: 24px;
   }
-  .code-section {
-    padding: 0 16px;
-  }
   .code-container {
     padding: 16px;
-    margin-left: -16px;
-    margin-right: -16px;
-    border-radius: 0;
   }
   footer {
     padding: 24px 16px 15px;

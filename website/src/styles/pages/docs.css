@@ -234,7 +234,6 @@ nav a:hover, nav a.active {
 }
 .note {
   background: #1e3a5f;
-  border-left: 4px solid #3b82f6;
   padding: 16px;
   border-radius: 6px;
   margin: 24px 0;
@@ -244,7 +243,6 @@ nav a:hover, nav a.active {
 }
 .warning {
   background: #4a2f1e;
-  border-left: 4px solid #f97316;
   padding: 16px;
   border-radius: 6px;
   margin: 24px 0;
