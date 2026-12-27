@@ -355,61 +355,6 @@ nav a:hover, nav a.active {
   color: var(--text);
 }
 
-/* Roadmap */
-.roadmap {
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-.roadmap-phase {
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 20px 24px;
-}
-.roadmap-phase h4 {
-  font-size: 0.95rem;
-  font-weight: 600;
-  margin-bottom: 8px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-.roadmap-badge {
-  font-size: 0.7rem;
-  font-weight: 500;
-  padding: 2px 8px;
-  border-radius: 6px;
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-}
-.badge-done {
-  background: rgba(16, 185, 129, 0.15);
-  color: var(--green);
-}
-.badge-next {
-  background: rgba(59, 130, 246, 0.15);
-  color: var(--blue);
-}
-.badge-planned {
-  background: rgba(107, 114, 128, 0.15);
-  color: var(--text-dim);
-}
-.roadmap-phase ul {
-  list-style: none;
-  padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.roadmap-phase li {
-  font-size: 0.8rem;
-  color: var(--text-muted);
-  background: var(--bg);
-  padding: 4px 12px;
-  border-radius: 6px;
-  border: 1px solid var(--border);
-}
 
 /* Install button */
 .install-btn {
@@ -443,22 +388,6 @@ nav a:hover, nav a.active {
   border-radius: 4px;
 }
 
-/* Footer */
-footer {
-  text-align: center;
-  padding: 32px 40px;
-  border-top: 1px solid var(--border);
-  color: var(--text-dim);
-  font-size: 0.85rem;
-}
-footer a {
-  color: var(--text-muted);
-  text-decoration: none;
-  transition: color 0.2s;
-}
-footer a:hover {
-  color: var(--text);
-}
 
 /* Responsive */
 @media (max-width: 768px) {

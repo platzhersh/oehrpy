@@ -1,5 +1,6 @@
 ---
 import Layout from "../layouts/Layout.astro";
+import SiteFooter from "../components/SiteFooter.astro";
 import SiteHeader from "../components/SiteHeader.astro";
 import ToolTitle from "../components/ToolTitle.astro";
 import ToolAbout from "../components/ToolAbout.astro";
@@ -32,17 +33,15 @@ import "../styles/pages/validator.css";
       <button class="mode-btn" id="btn-mode-opt" onclick="setMode('opt')">OPT Template</button>
       <button class="mode-btn" id="btn-mode-migration" onclick="setMode('migration')">Platform Migration</button>
     </div>
-    <span class="mode-desc" id="mode-desc">Validate FLAT compositions against Web Templates</span>
   </div>
 
   <!-- Platform bar -->
   <div class="platform-bar" id="platform-bar">
     <span class="platform-label">Platform</span>
     <div class="platform-toggle">
-      <button class="platform-btn active" id="btn-ehrbase" onclick="setPlatform('ehrbase')">EHRBase 2.x</button>
-      <button class="platform-btn" id="btn-better" onclick="setPlatform('better')">Better</button>
+      <button class="platform-btn active" id="btn-ehrbase" title="No :0 indexing, tree.id prefix, direct paths" onclick="setPlatform('ehrbase')">EHRBase 2.x</button>
+      <button class="platform-btn" id="btn-better" title="Optional :N indices, tree.id prefix" onclick="setPlatform('better')">Better</button>
     </div>
-    <span class="platform-hint" id="platform-hint">no :0 indexing · tree.id prefix · direct paths</span>
   </div>
 
   <!-- Migration platform bar -->
@@ -76,6 +75,11 @@ import "../styles/pages/validator.css";
     <button class="explorer-toggle" id="explorer-toggle" onclick="toggleExplorer()" style="display:none">
       Show valid paths
     </button>
+    <span class="engine-status" id="engine-status">
+      <span class="engine-dot loading" id="engine-dot"></span>
+      <span id="engine-label">Loading Python...</span>
+    </span>
+    <button class="retry-btn" id="retry-btn" onclick="retryPyodide()" style="display:none">Retry Python</button>
     <button class="load-example-btn" onclick="currentMode === 'opt' ? loadOPTExample() : currentMode === 'migration' ? loadMigrationExample() : loadExample()">Load example</button>
   </div>
 
@@ -177,28 +181,6 @@ authoritative FLAT paths come from the Web Template (ADR-0005).' spellcheck="fal
     <div class="explorer-list" id="explorer-list"></div>
   </div>
 
-  <!-- Footer -->
-  <footer>
-    <span>Built with Python and openEHR</span>
-    <span class="sep">|</span>
-    <a href="https://github.com/platzhersh/oehrpy">GitHub</a>
-    <span class="sep">|</span>
-    <a href="/docs.html">Docs</a>
-    <span class="sep">|</span>
-    <a href="https://openehr-explorer.dev/" target="_blank" rel="noopener noreferrer">openEHR Explorer</a>
-    <span class="sep">|</span>
-    <a href="https://github.com/platzhersh/open-cis" target="_blank" rel="noopener noreferrer">Open CIS</a>
-    <span class="sep">|</span>
-    <a href="/brand-kit.html">Brand Kit</a>
-    <span class="sep">|</span>
-    <span>100% client-side</span>
-    <span class="sep">|</span>
-    <span class="engine-status" id="engine-status">
-      <span class="engine-dot loading" id="engine-dot"></span>
-      <span id="engine-label">Loading Python...</span>
-    </span>
-    <button class="retry-btn" id="retry-btn" onclick="retryPyodide()" style="display:none">Retry Python</button>
-  </footer>
 
 </div>
 
@@ -231,6 +213,8 @@ authoritative FLAT paths come from the Web Template (ADR-0005).' spellcheck="fal
     <h3>Is my data uploaded anywhere?</h3>
     <p>No. Everything runs client-side. The only network requests fetch Pyodide and the oehrpy wheel from PyPI on the first load (about 10 MB, cached afterwards).</p>
 </ToolAbout>
+
+<SiteFooter />
 
 <!-- Loading overlay -->
 <div class="loading-overlay" id="loading-overlay">
@@ -277,34 +261,23 @@ var actualEngine = null; // Tracks which engine produced the last validation res
 // === PLATFORM ===
 // ============================================================
 
-var PLATFORM_HINTS = {
-  ehrbase: 'no :0 indexing \u00b7 tree.id prefix \u00b7 direct paths',
-  better:  'optional :N indices \u00b7 tree.id prefix'
-};
 
 function setPlatform(p) {
   currentPlatform = p;
   document.getElementById('btn-ehrbase').classList.toggle('active', p === 'ehrbase');
   document.getElementById('btn-better').classList.toggle('active', p === 'better');
-  document.getElementById('platform-hint').textContent = PLATFORM_HINTS[p];
 }
 
 // ============================================================
 // === MODE SWITCHING ===
 // ============================================================
 
-var MODE_DESCS = {
-  flat: 'Validate FLAT compositions against Web Templates',
-  opt:  'Validate OPT 1.4 XML files for well-formedness, semantics & structure',
-  migration: 'Convert FLAT compositions between EHRBase and Better platform dialects'
-};
 
 function setMode(mode) {
   currentMode = mode;
   document.getElementById('btn-mode-flat').classList.toggle('active', mode === 'flat');
   document.getElementById('btn-mode-opt').classList.toggle('active', mode === 'opt');
   document.getElementById('btn-mode-migration').classList.toggle('active', mode === 'migration');
-  document.getElementById('mode-desc').textContent = MODE_DESCS[mode];
 
   // Toggle panel visibility
   var flatPanels = document.querySelectorAll('.flat-panel');
@@ -499,7 +472,7 @@ async function initPyodide() {
     pyodideLoadFailed = false;
 
     hideLoadingOverlay();
-    updateEngineStatus('python', 'Python ' + pythonVersion + ' \u00b7 oehrpy ' + oehrpyVersion);
+    updateEngineStatus('python', 'Python ' + pythonVersion + ', oehrpy ' + oehrpyVersion);
     document.getElementById('validate-btn').disabled = false;
     var vBadge = document.getElementById('version-badge');
     if (vBadge && oehrpyVersion && oehrpyVersion !== 'unknown') {
@@ -1382,12 +1355,12 @@ function renderResults(result) {
   showStatus(
     isValid ? 'valid' : 'invalid',
     isValid
-      ? 'Valid · ' + checkedCount + ' paths OK' + engineTag
-      : errors.length + ' error' + (errors.length !== 1 ? 's' : '') + ' · ' + warnings.length + ' warning' + (warnings.length !== 1 ? 's' : '') + engineTag
+      ? 'Valid, ' + checkedCount + ' paths OK' + engineTag
+      : errors.length + ' error' + (errors.length !== 1 ? 's' : '') + ', ' + warnings.length + ' warning' + (warnings.length !== 1 ? 's' : '') + engineTag
   );
 
   document.getElementById('stats-text').textContent =
-    checkedCount + ' paths checked · ' + validCount + ' valid · ' + errors.length + ' errors · ' + warnings.length + ' warnings';
+    checkedCount + ' paths checked, ' + validCount + ' valid, ' + errors.length + ' errors, ' + warnings.length + ' warnings';
 
   if (errors.length === 0 && warnings.length === 0) {
     area.innerHTML =
@@ -1423,14 +1396,14 @@ function renderOPTResults(result) {
   showStatus(
     result.is_valid ? 'valid' : 'invalid',
     result.is_valid
-      ? 'Valid · ' + templateLabel + engineTag
+      ? 'Valid, ' + templateLabel + engineTag
       : errors.length + ' error' + (errors.length !== 1 ? 's' : '') +
-        ' · ' + warnings.length + ' warning' + (warnings.length !== 1 ? 's' : '') + engineTag
+        ', ' + warnings.length + ' warning' + (warnings.length !== 1 ? 's' : '') + engineTag
   );
 
   var statsText = templateLabel;
-  if (result.concept) statsText += ' · ' + result.concept;
-  statsText += ' · ' + result.archetype_count + ' archetypes · ' + result.node_count + ' nodes';
+  if (result.concept) statsText += ', ' + result.concept;
+  statsText += ', ' + result.archetype_count + ' archetypes, ' + result.node_count + ' nodes';
   document.getElementById('stats-text').textContent = statsText;
 
   if (result.issues.length === 0) {
@@ -1449,8 +1422,8 @@ function renderOPTResults(result) {
   var leading = leadingLines(optText);
   var items = result.issues.map(function(i) {
     var loc = i.xpath || '';
-    if (i.node_id) loc = (loc ? loc + ' · ' : '') + i.node_id + (i.archetype_id ? ' in ' + i.archetype_id : '');
-    else if (i.archetype_id) loc = (loc ? loc + ' · ' : '') + i.archetype_id;
+    if (i.node_id) loc = (loc ? loc + ', ' : '') + i.node_id + (i.archetype_id ? ' in ' + i.archetype_id : '');
+    else if (i.archetype_id) loc = (loc ? loc + ', ' : '') + i.archetype_id;
     return {
       level: LEVEL_ORDER[i.severity] === undefined ? 'info' : i.severity,
       code: i.code,
@@ -1462,7 +1435,7 @@ function renderOPTResults(result) {
       line: findOptIssueLine(outline, i, leading, optText)
     };
   });
-  renderConsole(items, result.archetype_count + ' archetypes · ' + result.node_count + ' nodes');
+  renderConsole(items, result.archetype_count + ' archetypes, ' + result.node_count + ' nodes');
 }
 
 function renderExplorer(validPaths) {
@@ -1820,7 +1793,7 @@ function runMigrationFlow() {
 
   showStatus('valid', total + ' paths converted');
   document.getElementById('stats-text').textContent =
-    total + ' paths converted \u00b7 ' + changed + ' changed \u00b7 ' + unchanged + ' unchanged';
+    total + ' paths converted, ' + changed + ' changed, ' + unchanged + ' unchanged';
 
   // Render change report
   renderChangeReport(convResult.changes);
@@ -1850,7 +1823,7 @@ function renderChangeReport(changes) {
   }
 
   var html = '<div class="change-report-summary">' +
-    changes.length + ' paths converted &middot; ' + changed + ' changed &middot; ' + unchanged + ' unchanged</div>';
+    changes.length + ' paths converted, ' + changed + ' changed, ' + unchanged + ' unchanged</div>';
 
   html += '<div class="change-report">';
 

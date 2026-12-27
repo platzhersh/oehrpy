@@ -1,5 +1,6 @@
 ---
 import Layout from "../layouts/Layout.astro";
+import SiteFooter from "../components/SiteFooter.astro";
 import SiteHeader from "../components/SiteHeader.astro";
 import { docsJsonLd } from "../utils/structured-data";
 import "../styles/pages/workflow.css";
@@ -22,7 +23,7 @@ import "../styles/pages/workflow.css";
   <main class="page-container">
     <h1 class="page-title">How openEHR Works: the Data Lifecycle</h1>
     <p class="page-subtitle">
-      Where oehrpy fits in the openEHR data lifecycle &mdash; from clinical modelling to querying patient data. Phases highlighted in blue are handled by oehrpy.
+      Where oehrpy fits in the openEHR data lifecycle &mdash; from clinical modelling to querying patient data.
     </p>
 
     <!-- Workflow Diagram -->
@@ -74,9 +75,12 @@ import "../styles/pages/workflow.css";
         </div>
       </section>
 
-      <!-- Scope Divider -->
-      <div class="scope-divider">
-        <span class="scope-divider-label">oehrpy scope</span>
+      <!-- Arrow -->
+      <div class="phase-arrow">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <line x1="12" y1="5" x2="12" y2="19"></line>
+          <polyline points="19 12 12 19 5 12"></polyline>
+        </svg>
       </div>
 
       <!-- Phase 3: App Development (active) -->
@@ -207,16 +211,6 @@ import "../styles/pages/workflow.css";
           <span class="legend-value">Reference Model &mdash; 134 Pydantic classes for openEHR 1.1.0</span>
         </div>
       </div>
-      <div class="scope-legend">
-        <div class="scope-legend-item">
-          <span class="scope-swatch active"></span>
-          oehrpy scope (Phases 3&ndash;5)
-        </div>
-        <div class="scope-legend-item">
-          <span class="scope-swatch dimmed"></span>
-          External tools (Phases 1&ndash;2)
-        </div>
-      </div>
     </div>
 
     <!-- Explainer -->
@@ -262,8 +256,5 @@ import "../styles/pages/workflow.css";
   </main>
 
   <!-- Footer -->
-  <footer>
-    <p>oehrpy &mdash; <a href="https://github.com/platzhersh/oehrpy" target="_blank" rel="noopener noreferrer">GitHub</a> &middot; <a href="/docs.html">Docs</a> &middot; Apache 2.0 License</p>
-    <p>See also: <a href="https://openehr-explorer.dev/" target="_blank" rel="noopener noreferrer">openEHR Explorer</a> &middot; <a href="https://github.com/platzhersh/open-cis" target="_blank" rel="noopener noreferrer">Open CIS</a></p>
-  </footer>
+  <SiteFooter />
 </Layout>

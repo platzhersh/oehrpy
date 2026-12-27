@@ -1,6 +1,7 @@
 ---
 import Layout from "../layouts/Layout.astro";
 import GithubIcon from "../components/GithubIcon.astro";
+import SiteFooter from "../components/SiteFooter.astro";
 import SiteHeader from "../components/SiteHeader.astro";
 import "../styles/pages/vscode.css";
 import extensionPkg from "../../../vscode-extension/package.json";
@@ -187,7 +188,7 @@ import { AUTHOR } from "../utils/site";
     <div class="section">
       <h2 class="section-title">Configuration</h2>
       <p class="section-desc">Add to <code>.vscode/settings.json</code>:</p>
-      <div class="code-block"><span class="comment">// CDR platform dialect</span>
+      <pre class="code-block"><span class="comment">// CDR platform dialect</span>
 <span class="key">"oehrpy.platform"</span>: <span class="string">"ehrbase"</span>,
 
 <span class="comment">// Validate automatically on save</span>
@@ -202,57 +203,12 @@ import { AUTHOR } from "../utils/site";
 <span class="key">"oehrpy.pythonPath"</span>: <span class="string">""</span>,
 
 <span class="comment">// CLI timeout in milliseconds</span>
-<span class="key">"oehrpy.validationTimeout"</span>: <span class="value">5000</span></div>
+<span class="key">"oehrpy.validationTimeout"</span>: <span class="value">5000</span></pre>
     </div>
 
-    <!-- Roadmap -->
-    <div class="section">
-      <h2 class="section-title">Roadmap</h2>
-      <div class="roadmap">
-        <div class="roadmap-phase">
-          <h4>v0.1.0 &mdash; Core Extension <span class="roadmap-badge badge-done">Done</span></h4>
-          <ul>
-            <li>Inline diagnostics</li>
-            <li>Validate on save</li>
-            <li>Hover documentation</li>
-            <li>Quick Fix</li>
-            <li>Status bar</li>
-            <li>Template auto-detection</li>
-          </ul>
-        </div>
-        <div class="roadmap-phase">
-          <h4>v0.2.0 &mdash; Enhanced UX <span class="roadmap-badge badge-next">Next</span></h4>
-          <ul>
-            <li>Path autocomplete</li>
-            <li>Web Template tree view</li>
-            <li>Marketplace publication</li>
-          </ul>
-        </div>
-        <div class="roadmap-phase">
-          <h4>v0.3.0 &mdash; Template Validation <span class="roadmap-badge badge-planned">Planned</span></h4>
-          <ul>
-            <li>OPT 1.4 XML validation</li>
-            <li>Web Template schema validation</li>
-            <li>OPT hover &amp; FLAT path impact</li>
-          </ul>
-        </div>
-        <div class="roadmap-phase">
-          <h4>v0.4.0 &mdash; AQL Language Support <span class="roadmap-badge badge-planned">Planned</span></h4>
-          <ul>
-            <li>AQL syntax highlighting</li>
-            <li>AQL validation</li>
-            <li>AQL path autocomplete</li>
-            <li>AQL snippet library</li>
-          </ul>
-        </div>
-      </div>
-    </div>
 
   </main>
 
   <!-- Footer -->
-  <footer>
-    <p>oehrpy &mdash; <a href="https://github.com/platzhersh/oehrpy" target="_blank" rel="noopener noreferrer">GitHub</a> &middot; <a href="/docs.html">Docs</a> &middot; Apache 2.0 License</p>
-    <p>See also: <a href="https://openehr-explorer.dev/" target="_blank" rel="noopener noreferrer">openEHR Explorer</a> &middot; <a href="https://github.com/platzhersh/open-cis" target="_blank" rel="noopener noreferrer">Open CIS</a></p>
-  </footer>
+  <SiteFooter />
 </Layout>

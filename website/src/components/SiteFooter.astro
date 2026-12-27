@@ -1,0 +1,57 @@
+---
+// The one copy of the site footer. Styles are scoped here so every page's
+// footer looks the same, whichever page stylesheet is loaded.
+const links = [
+  { href: "https://github.com/platzhersh/oehrpy", label: "GitHub" },
+  { href: "/docs.html", label: "Docs" },
+  { href: "/brand-kit.html", label: "Brand Kit" },
+  { href: "https://openehr-explorer.dev/", label: "openEHR Explorer" },
+  { href: "https://github.com/platzhersh/open-cis", label: "Open CIS" },
+];
+---
+<footer class="site-footer">
+  <p>oehrpy is open source software built with Python and openEHR.</p>
+  <p>
+    {links.map((l) =>
+      l.href.startsWith("/") ? (
+        <a href={l.href}>{l.label}</a>
+      ) : (
+        <a href={l.href} target="_blank" rel="noopener noreferrer">{l.label}</a>
+      ),
+    )}
+  </p>
+  <p>
+    <span>&copy; <span id="copyright-year">{new Date().getFullYear()}</span> <a href="https://www.platzh1rsch.ch/" target="_blank" rel="noopener noreferrer">platzh1rsch</a></span>
+    <span>Apache 2.0 License</span>
+    <span>Not affiliated with openEHR International</span>
+  </p>
+</footer>
+<script is:inline>
+  document.getElementById("copyright-year").textContent = new Date().getFullYear();
+</script>
+
+<style>
+  .site-footer {
+    padding: 32px 20px 40px;
+    border-top: 1px solid #2d2d4d;
+    text-align: center;
+    color: #6b7280;
+    font-family: "Inter", sans-serif;
+    font-size: 14px;
+    line-height: 1.6;
+  }
+  p {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 4px 20px;
+    margin: 10px 0 0;
+  }
+  a {
+    color: #3b82f6;
+    text-decoration: none;
+  }
+  a:hover {
+    text-decoration: underline;
+  }
+</style>
