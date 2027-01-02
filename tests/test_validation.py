@@ -744,6 +744,29 @@ class TestFlatStyle:
         assert [e.error_type for e in result.errors] == ["index_mismatch"]
         assert result.errors[0].suggestion == f"{self.BASE}/temperature|magnitude"
 
+    def test_unindexed_style_accepts_repeat_indices_on_repeatable_nodes(self) -> None:
+        """EHRBase omits :0 but addresses further occurrences with :1, :2, ..."""
+        v = FlatValidator.from_web_template(_make_web_template(), platform="ehrbase")
+        result = v.validate(
+            {
+                f"{self.BASE}/temperature|magnitude": 37.0,
+                f"{self.BASE}:1/temperature|magnitude": 38.0,
+                f"{self.BASE}:1/causative_agent|value": "Penicillin",
+                f"{self.BASE}:2/_uid": "a",
+            }
+        )
+        assert result.errors == []
+
+    def test_unindexed_style_still_rejects_zero_index_on_repeatable_node(self) -> None:
+        v = FlatValidator.from_web_template(_make_web_template(), platform="ehrbase")
+        result = v.validate({f"{self.BASE}:0/temperature|magnitude": 37.0})
+        assert [e.error_type for e in result.errors] == ["index_mismatch"]
+
+    def test_unindexed_style_rejects_index_on_non_repeatable_node(self) -> None:
+        v = FlatValidator.from_web_template(_make_web_template(), platform="ehrbase")
+        result = v.validate({f"{self.BASE}/causative_agent:1|value": "Penicillin"})
+        assert [e.error_type for e in result.errors] == ["index_mismatch"]
+
     def test_indexed_style_rejects_unknown_node_with_index(self) -> None:
         v = FlatValidator.from_web_template(_make_web_template(), flat_style="indexed")
         result = v.validate({f"{self.BASE}:0/nope|magnitude": 1})

@@ -356,7 +356,8 @@ def _is_modifier_path(
     """
     base, _, suffix = path.partition("|")
     if base not in valid_path_set and not (
-        flat_style == "indexed" and _strip_indices(base) in valid_path_set
+        _strip_indices(base) in valid_path_set
+        and (flat_style == "indexed" or not re.search(r":0+(?=/|$)", base))
     ):
         return False
     if ":" in base and not _indices_fit(base, parsed):
@@ -425,11 +426,13 @@ def validate_composition(
             continue
 
         # Indexed style: indices are optional and may be any :N on repeatable
-        # nodes
+        # nodes. Unindexed style omits :0 but still uses :1, :2, ... to address
+        # further occurrences of a repeatable node.
+        base_path = path.split("|")[0]
         if (
-            style == "indexed"
-            and _strip_node_indices(path) in valid_path_set
-            and _indices_fit(path.split("|")[0], parsed)
+            _strip_node_indices(path) in valid_path_set
+            and _indices_fit(base_path, parsed)
+            and (style == "indexed" or not re.search(r":0+(?=/|$)", base_path))
         ):
             continue
 
